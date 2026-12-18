@@ -1,0 +1,27 @@
+name: artx-48497-docs
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: docs probe
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          CJ=cj.txt; rm -f $CJ
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D hs.txt -o bs.txt -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}'
+          AUTH=$(grep -i '^authorization:' hs.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')
+          NONCE=$(grep -i '^x-nonce:' hs.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | cut -d, -f1)
+          for P in /openapi.json /api/openapi.json /api-json /api/docs /docs/openapi.json /api/swagger.json /api/v1/openapi.json; do
+            echo "== $P"
+            curl -s -m 30 -A "$UA" -c $CJ -b $CJ -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" "$H$P" -o o.txt -w "HTTP %{http_code} %{size_download}\n"
+            head -c 300 o.txt; echo
+          done
+          echo "== simulate options"
+          curl -s -m 15 -X OPTIONS -A "$UA" -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" "$H/api/connector/recipes/bec8b8b6-1a5a-4430-b61f-e473016b0554/simulate" -D - -o /dev/null | head -20
