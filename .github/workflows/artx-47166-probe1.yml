@@ -30,10 +30,10 @@ jobs:
             curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/v.json "$B/api/connector/versions/$VID" -w "GETV %{http_code}\n"
             ET=$(python3 -c "import json;print(json.load(open('w/v.json')).get('version'))")
             python3 - "$URL" <<'PY'
-import json,sys
-v=json.load(open('w/v.json')); v['base_url']=sys.argv[1]
-json.dump(v,open('w/vp.json','w'))
-PY
+            import json,sys
+            v=json.load(open('w/v.json')); v['base_url']=sys.argv[1]
+            json.dump(v,open('w/vp.json','w'))
+            PY
             curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ET" --data-binary @w/vp.json "$B/api/connector/versions/$VID" -o /dev/null -w "PUT %{http_code}\n"
             curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" "$B/api/connector/versions/$VID/ping" -w " <- PING %{http_code}\n"
           done
@@ -41,10 +41,10 @@ PY
           curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/v.json "$B/api/connector/versions/$VID"
           ET=$(python3 -c "import json;print(json.load(open('w/v.json')).get('version'))")
           python3 - <<'PY'
-import json
-v=json.load(open('w/v.json')); v['base_url']='https://34.168.87.215/'
-json.dump(v,open('w/vp.json','w'))
-PY
+            import json
+            v=json.load(open('w/v.json')); v['base_url']='https://34.168.87.215/'
+            json.dump(v,open('w/vp.json','w'))
+            PY
           curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ET" --data-binary @w/vp.json "$B/api/connector/versions/$VID" -o /dev/null -w "PUTRESTORE %{http_code}\n"
           echo "=== DELUXE oracle against 34.74.134.61"
           CID="4c39ccbf-33a6-4490-9c67-0a92e4caba45"
