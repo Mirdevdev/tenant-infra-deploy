@@ -1,0 +1,42 @@
+name: artx-44637d-lbtshapes
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: body probe
+        run: |
+          set +e
+          echo "== alt dns 34.123.29.13"
+          for h in argo-cd.enable-technologies.io argocd.enable-technologies.io; do
+            echo -n "$h -> "; curl -sk -m 10 -o /tmp/a -w '%{http_code} %{size_download}\n' "https://$h/api/v1/version"; head -c 200 /tmp/a 2>/dev/null; echo
+          done
+          echo -n "34.123.29.13 direct -> "; curl -sk -m 10 -o /tmp/a -w '%{http_code}\n' --resolve x:443:34.123.29.13 -H 'Host: cd.enable-technologies.io' https://x/api/v1/version
+          echo "== LB bypass shapes (cd.enable-technologies.io)"
+          while IFS= read -r extra; do
+            [ -z "$extra" ] && continue
+            echo -n "[$extra] -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' $extra https://cd.enable-technologies.io/api/v1/version
+          done <<'SH'
+-H Expect:
+-H X-Forwarded-For:10.0.0.1
+-H X-Forwarded-For:34.160.134.194
+-H X-Forwarded-Proto:https
+-H X-Originating-IP:127.0.0.1
+-H Referer:https://ci.enable-technologies.io/
+-A Mozilla/5.0
+-A GoogleHC/1.0
+--http1.1
+-H Content-Type:application/json
+SH
+          echo "== host override on LB ip"
+          echo -n "Host: ci -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' --resolve ci.enable-technologies.io:443:136.110.207.248 https://ci.enable-technologies.io/api/v1/version
+          echo -n "Host: localhost -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' -H 'Host: localhost' https://136.110.207.248/api/v1/version
+          echo "== paths"
+          for p in /healthz /api/version /api/v1/applications /api/v1/projects /api/v1/settings /api/v1/account /api/v1/repositories; do
+            echo -n "$p -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' "https://cd.enable-technologies.io$p"
+          done
