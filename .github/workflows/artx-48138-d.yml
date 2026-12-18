@@ -1,0 +1,27 @@
+name: artx-48138-nvcu-d
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: session variants
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          for BODY in \
+            '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' \
+            '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!"}' \
+            '{"username":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' ; do
+            curl -s -m 30 -o body.txt -X POST -H 'Content-Type: application/json' -d "$BODY" "$B/api/security/session" -w "SESS %{http_code}\n"
+            head -c 300 body.txt; echo
+          done
+          echo "== anonymous session"
+          curl -s -m 30 -o body.txt -X POST -H 'Content-Type: application/json' -d '{}' "$B/api/security/session" -w "ANON %{http_code}\n"
+          head -c 300 body.txt; echo
+          echo "== identity-providers list anonymous"
+          curl -s -m 30 -o ip.txt "$B/api/security/identity-providers" -w "IP %{http_code}\n"; head -c 800 ip.txt; echo
