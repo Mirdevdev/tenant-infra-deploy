@@ -1,0 +1,70 @@
+name: artx-48848-session
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48848a.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Session probes for artx48641b identity
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          echo "=== 0. anon CUSTOMER session ==="
+          curl -s -m 30 -A "$UA" -D $OUT/h_sess.txt -o $OUT/b_sess.txt \
+            -w "session %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"principal_type":"CUSTOMER"}'
+          grep -i '^\(HTTP/\|authorization\|x-nonce\)' $OUT/h_sess.txt | sed 's/\r$//'
+          AUTH=$(grep -i '^authorization:' $OUT/h_sess.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')
+          NONCE=$(grep -i '^x-nonce:' $OUT/h_sess.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r')
+          echo "AUTH_LEN=${#AUTH} NONCE=$NONCE"
+          echo "$AUTH" > $OUT/auth.txt
+          echo "$NONCE" > $OUT/nonce.txt
+          echo "ANON_AUTH=$AUTH"
+          echo "ANON_NONCE=$NONCE"
+          echo "--- anon session body:"; head -c 600 $OUT/b_sess.txt; echo
+
+          echo "=== 1. baseline: session/me with anon ==="
+          curl -s -m 30 -A "$UA" -o $OUT/b_me.txt -w "me %{http_code} %{size_download}\n" \
+            "$H/api/security/session/me" -H "Authorization: $AUTH" -H "x-nonce: $NONCE"
+          head -c 500 $OUT/b_me.txt; echo
+
+          echo "=== 2. POST /api/security/session with registered identity, every idp ==="
+          s(){ curl -s -m 30 -A "$UA" -D $OUT/h_$1.txt -o $OUT/b_$1.txt \
+              -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+              -H 'Content-Type: application/json' -d "$2"; 
+            grep -i '^\(HTTP/\|authorization\|x-nonce\)' $OUT/h_$1.txt | sed 's/\r$//';
+            echo "--- $1 body:"; head -c 700 $OUT/b_$1.txt; echo; }
+          s idp_35b6fc10 '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"35b6fc10-2e40-4b45-888c-1ca54f8f465a"}'
+          sleep 70
+          s idp_449864ea '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"449864ea-e441-4692-a644-46ec1579398c"}'
+          sleep 70
+          s idp_4a6655fc '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          sleep 70
+          s idp_f8ecf933 '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          sleep 70
+          s noidp '{"email":"'$EMAIL'","password":"'$PW'"}'
+          sleep 70
+          s pt_customer '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"CUSTOMER"}'
+          sleep 70
+          s pt_customer_idp '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"CUSTOMER","identity_provider_id":"35b6fc10-2e40-4b45-888c-1ca54f8f465a"}'
+          sleep 70
+          s pt_customer_idp2 '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"CUSTOMER","identity_provider_id":"449864ea-e441-4692-a644-46ec1579398c"}'
+
+          echo "=== 3. archive ==="
+          tar czf out48848a.tgz $OUT
+          echo "ARCHIVE_B64_START"
+          base64 -w0 out48848a.tgz
+          echo
+          echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
