@@ -40,14 +40,7 @@ jobs:
           echo "=== PUT base_resource_url -> gke dns endpoint ==="
           ETAG=$(grep -i '^etag:' $OUT/h_get.txt | tr -d '\r' | sed 's/^[Ee][Tt]ag: *//' | tr -d '"')
           echo "ETAG=$ETAG"
-          # take the GET body and modify base_resource_url
-          python3 - <<'PY'
-import json
-d=json.load(open("out/b_get.txt"))
-d["base_resource_url"]="https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
-json.dump(d,open("out/putbody.json","w"))
-print(json.dumps(d)[:500])
-PY
+          python3 -c 'import json;d=json.load(open("out/b_get.txt"));d["base_resource_url"]="https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces";json.dump(d,open("out/putbody.json","w"));print("BODY",json.dumps(d)[:400])'
           curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_put.txt -o $OUT/b_put.txt \
             -w "put %{http_code} %{size_download}\n" -X PUT \
             "$H/api/connector/credentials/$CID" \
