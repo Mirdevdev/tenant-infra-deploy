@@ -1,0 +1,36 @@
+name: artx-46274-oracle8
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: upload-ca-and-sim
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION %{http_code}\n"
+          TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' w/sh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          CID="4c39ccbf-33a6-4490-9c67-0a92e4caba45"
+          RID="bec8b8b6-1a5a-4430-b61f-e473016b0554"
+          echo "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVMRENDQXBTZ0F3SUJBZ0lRV01GdWVEVnNQVlBvaHQ4ZGhrWUxjVEFOQmdrcWhraUc5dzBCQVFzRkFEQXYKTVMwd0t3WURWUVFERXlSbE5HSm1PV1ExTXkxbFlqQTJMVFF4WW1FdFltUTJNeTB6TnpBeFpHTmpZMlV6WVdRdwpJQmNOTWpVd016QTFNRGcwTURFM1doZ1BNakExTlRBeU1qWXdPVFF3TVRkYU1DOHhMVEFyQmdOVkJBTVRKR1UwClltWTVaRFV6TFdWaU1EWXROREZpWVMxaVpEWXpMVE0zTURGa1kyTmpaVE5oWkRDQ0FhSXdEUVlKS29aSWh2Y04KQVFFQkJRQURnZ0dQQURDQ0FZb0NnZ0dCQUxJb1JZbHJ0bXhrUXVESnFiTHRnSWsxeGg2QktRY09jMzhSSCtJRgpRdWtDT1p1bWxnekJGWGI5VlI3b3FyNjB2ZkxRb3lqdmgwOFF3R2lRNkl1UUFYaUpqVmcxcnZ1Q0x4WnpNUENZCmZzL2hOQURSMHo0enU5ckN1V2xnWUhaVnphTjIzSEtObEU0NnV4Vk5BM291aDdCa0hTdVRIWi83bVFPdDJqMG4KdU1FbVpxTTV4VXdWQ3hXYmVhZFh5LzFycTZ3WjFENjdKQzh6K3NRNUpiaHp3UEVrN1Q2K0xYVmY5cTJINDFZLwphMDNsNEs0WTVYWmYycGFjU3NYYnlQSlI1THRLb0FneURqSnpuK0xVLzJjd1JxWGFrVzl2SFZ5Nyt3Z1BEcmZVClNMcG9rVkVBaUZEWU1oTzhkOFRhVUdSQ0ZsQ3B1eUQwUTJPajU4OGhwMnBpT21WOG8yOG1ZSXBYbjJKV0lXeHUKd1dNamxCOTF6U1dRVGpYQVJ3SmZrQVZsT0ZzTm1jZENGZEllalN6UGNZWGhrd3Z6Nlh6eVEwM0p4YVhoa1plbgpRV0lRc0lHdncwWVVxRlZTOURjbmUwcnBadHppc0lyQ2N0UXVZeC9tekNzakF6cXJDc1FOOG1hODdxbjNvRHNhCkJwWWJxN1VDZkN0dWRZKzVDYThIekpLYkZRSURBUUFCbzBJd1FEQU9CZ05WSFE4QkFmOEVCQU1DQWdRd0R3WUQKVlIwVEFRSC9CQVV3QXdFQi96QWRCZ05WSFE0RUZnUVVyVkVZakdGYXFJeGhSWnlUNklkUHVXZXBlRDB3RFFZSgpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFLQ2NYajNsaHZ0U0lTTG0zdjhJbENjdHNrd2NaY3AvNWpjTEc1bWp3MXRDClByQUliS3h4UklBWGFlTWVockxKY0pwYWpWU2FtVm1yV1JMWTJpSEhvMVBabEU0Tzl2ZXB2ODlXZmtNS2wrVGEKK3FIUW1icGF6cDVwZWxnQjMvSkw5L1cwMm5XTzZ3NGZJVHJMN0NNa0QvU1cwVDZBbFFOY0VwdHUwb0svQ2JyKwpTZWRxL1RBVlZIdTNqbGFRbXFoeUFURjlJb3prOFh2MVd0Sk5mb3JvY0JMaWNJU0dTUi9VV3MxZ1FlTElyb0R5CkpvWm9EZ0l5eE1Tb0VXSUI0SFVrY2JCSHNwLythR29WM1luWnE0ZFMyTnM5ZVpBR2I3NUNNQW03VjZLaGlCeEkKUm04bGdpbmhmMExxcG5kNGEveFBqNnN2UFpRK0dzMHJ2MUlvZkdNUEFEZDhrbDFDS3ZUdmEwTmt5dGQyWlNhOQpXUW1Bd1ZmOHVaQVcwZGpSbUJlanI2NGdGNmNPaDJJMGpJZ2orV3VXUWpDcW5EMUkxRlFVRWMvVytYOVNmNW9WCkJ1cE0yNXRtVUZBT1ZjOTRKYU5Gajh6c09WRVloSlgxQWZ1NGxpRTcrUHhTVUplemtBSjVmSXZDTkg5bmkwM0cKNS82UFlDOEZ0RmtYaUxuL0VuMkE5Zz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0=" | base64 -d > w/ca.pem
+          head -2 w/ca.pem
+          echo "=== upload cert"
+          curl -s -m 90 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -F 'data={"entity_id":"4c39ccbf-33a6-4490-9c67-0a92e4caba45","entity_type":"authentication_credential","file_extension":".pem"};type=application/json' -F 'file=@w/ca.pem;type=application/x-pem-file' -o w/up.json -w "UPLOAD %{http_code} %{size_download}\n" "$B/api/connector/credentials/$CID/certificates/upload"
+          head -c 1500 w/up.json; echo
+          CDID=$(python3 -c "import json;print(json.load(open('w/up.json')).get('id',''))")
+          echo "CDID=$CDID"
+          echo "=== get cred"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/c2.json "$B/api/connector/credentials/$CID" -w "GETC2 %{http_code}\n"
+          python3 -c "import json;c=json.load(open('w/c2.json'));print('keys',list(c.keys()));print('ver',c.get('version'),'certdid',c.get('certificate_detail_id'),'srv',c.get('server_certificate_detail_id'),'base',c.get('base_resource_url'))"
+          python3 -c "import json,sys;c=json.load(open('w/c2.json'));c['server_certificate_detail_id']=sys.argv[1];c['base_resource_url']='https://172.16.33.2/api/v1/namespaces';json.dump(c,open('w/c2p.json','w'));open('w/c2v','w').write(str(c.get('version')))" "$CDID"
+          curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $(cat w/c2v)" --data-binary @w/c2p.json "$B/api/connector/credentials/$CID" -o w/put.out -w "PUTCRED %{http_code}\n"
+          head -c 500 w/put.out; echo
+          echo "=== simulate"
+          curl -s -m 120 -b w/cj -X POST -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' "$B/api/connector/recipes/$RID/simulate" -o w/sim.out -w "SIM %{http_code} %{size_download}\n"
+          python3 -c "import json;d=json.load(open('w/sim.out'));print('DATA',json.dumps(d.get('data'))[:600]);[print('STEP',json.dumps({k:x.get(k) for k in ('endpoint_response','error_message','status','time_in_millis')})[:1500]) for x in ((d.get('execution_log') or {}).get('step_execution_logs') or [])]"
