@@ -1,0 +1,56 @@
+name: artx-48860d-channel
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860d.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Full authorize payload + public org details
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          echo "=== 0. public org default details (no auth) ==="
+          for Q in "/api/config/organizations/default/details" "/api/config/organizations/default/details?principal_type=CUSTOMER" "/api/config/organizations/default" "/api/config/organizations/default/details?channel_code=CUSTOMER" ; do
+            echo "== $Q"; curl -s -m 30 -A "$UA" -o $OUT/org.json -w "%{http_code} %{size_download}\n" "$H$Q"; head -c 1500 $OUT/org.json; echo
+          done
+          echo "=== 1. anon CUSTOMER session ==="
+          curl -s -m 30 -A "$UA" -c $OUT/cj.txt -D $OUT/h0.txt -o $OUT/b0.txt -w "%{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}'
+          AUTH=$(grep -i '^authorization:' $OUT/h0.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r'); NONCE=$(grep -i '^x-nonce:' $OUT/h0.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | cut -d, -f1)
+          echo "AUTH_LEN=${#AUTH} NONCE=$NONCE"; echo "$AUTH" > $OUT/auth.txt; echo "$NONCE" > $OUT/nonce.txt
+          echo "=== 1b. session/me with BOTH Authorization + cookie ==="
+          curl -s -m 30 -A "$UA" -b $OUT/cj.txt -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -o $OUT/me.txt -w "%{http_code} %{size_download}\n" "$H/api/security/session/me"; head -c 1200 $OUT/me.txt; echo
+
+          echo "=== 2. authorize with channel_code (app default B01) ==="
+          s(){ curl -s -m 30 -A "$UA" -D $OUT/h_$1.txt -o $OUT/b_$1.txt -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+              -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -d "$2";
+            grep -i '^\(authorization\|x-nonce\)' $OUT/h_$1.txt | sed 's/\r$//' | cut -c1-60; echo "--- $1 body:"; head -c 900 $OUT/b_$1.txt; echo; }
+          s ch_cust '{"channel_code":"CUSTOMER","principal_type":"CUSTOMER","brand_code":"B01","identity_platform_provider_type":"ANONYMOUS"}'
+          sleep 30
+          s ch_b01_pw '{"channel_code":"CUSTOMER","principal_type":"CUSTOMER","brand_code":"B01","identity_platform_provider_type":"PASSWORD","email":"'$EMAIL'","password":"'$PW'"}'
+          sleep 30
+          s ch_empty_pw '{"channel_code":"","principal_type":"CUSTOMER","brand_code":"B01","identity_platform_provider_type":"PASSWORD","email":"'$EMAIL'","password":"'$PW'"}'
+          sleep 30
+          s ch_user '{"channel_code":"USER","principal_type":"USER","brand_code":"B01","identity_platform_provider_type":"PASSWORD","email":"'$EMAIL'","password":"'$PW'"}'
+          sleep 30
+          s ch_ops '{"channel_code":"OPS","principal_type":"USER","brand_code":"B01","identity_platform_provider_type":"PASSWORD","email":"'$EMAIL'","password":"'$PW'"}'
+          sleep 30
+          s ch_admin '{"channel_code":"ADMIN","principal_type":"USER","brand_code":"B01","identity_platform_provider_type":"PASSWORD","email":"'$EMAIL'","password":"'$PW'"}'
+
+          echo "=== 3. public identity-providers other principal types ==="
+          for PT in USER ADMIN BANKER; do echo "-- $PT"; curl -s -m 30 -A "$UA" -o $OUT/idpp_$PT.json -w "%{http_code} %{size_download}\n" "$H/api/security/identity-providers/public?principal_type=$PT"; head -c 1500 $OUT/idpp_$PT.json; echo; done
+
+          echo "=== 4. archive ==="
+          tar czf out48860d.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860d.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
