@@ -1,0 +1,27 @@
+name: artx-48278-docs
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch enable-ops-main01 openapi/docs
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          mkdir -p out
+          for P in /docs /docs/ /docs/sitemap.xml /openapi.json /api/openapi.json /docs/openapi.json /api-docs /redoc /api/docs /api/security/openapi.json; do
+            n=$(echo "$P" | tr '/' '_')
+            curl -s -m 30 -A "$UA" -o "out/$n" -w "$P %{http_code} %{size_download}\n" "$H$P"
+          done
+          echo "--- sitemap"; head -c 3000 out/_docs_sitemap.xml; echo
+          echo "--- docs head"; head -c 2000 out/_docs; echo
+          echo "--- openapi head"; head -c 1500 out/_openapi.json; echo
+          echo "--- list out"; ls -la out
+          tar czf docs48278.tgz out
+          echo "ARCHIVE_B64_START"; base64 -w0 docs48278.tgz; echo; echo "ARCHIVE_B64_END"
