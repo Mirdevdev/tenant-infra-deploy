@@ -1,0 +1,27 @@
+name: artx-47856-gkedns5
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: auth-recheck
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          echo "--- root"; curl -s -m 20 -o w/root.html -w "ROOT %{http_code} %{size_download}\n" "$B/"; head -c 300 w/root.html; echo
+          echo "--- identity-providers no auth"; curl -s -m 20 -w "\nIDP %{http_code}\n" "$B/api/security/identity-providers" | head -c 1500
+          echo "--- session retry x10"
+          for i in $(seq 1 10); do
+            curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION $i %{http_code}\n"
+            TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            if [ -n "$TOK" ]; then echo "GOT ${#TOK}"; break; fi
+            sleep 8
+          done
+          echo "--- wrong pw control (expect 401)"
+          curl -s -m 30 -o w/x -w "CTRL %{http_code}\n" -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"WrongPass99!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session"
+          head -c 300 w/x; echo
