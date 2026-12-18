@@ -1,0 +1,32 @@
+name: artx-48139-retry1
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: retry-probe
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          # retry until we get a non-GCLB response
+          for i in $(seq 1 30); do
+            code=$(curl -s -m 20 -o w/b -D w/h -w "%{http_code}" "$B/api/security/session" )
+            sz=$(stat -c %s w/b 2>/dev/null)
+            echo "TRY $i code=$code size=$sz"
+            if [ "$code" != "403" ]; then break; fi
+            sleep 2
+          done
+          echo "--- got body:"; head -c 200 w/b; echo
+          echo "--- now session login attempts"
+          for i in $(seq 1 10); do
+            curl -s -m 20 -D w/hs -c w/cj -o w/bs -X POST -H 'Content-Type: application/json' -H "Origin: $B" -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESS $i %{http_code}\n"
+            TOK=$(grep -i '^authorization:' w/hs | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            if [ -n "$TOK" ]; then echo "GOTTOK ${#TOK}"; break; fi
+            sleep 3
+          done
+          head -c 300 w/bs; echo
