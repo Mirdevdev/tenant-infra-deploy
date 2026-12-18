@@ -20,20 +20,13 @@ jobs:
           NONCE=$(grep -i '^x-nonce:' hs.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | cut -d, -f1)
           echo "AUTH_LEN=${#AUTH}"
           URL="$H/api/connector/recipes/bec8b8b6-1a5a-4430-b61f-e473016b0554/simulate"
-          for V in '{}' '{"base_resource_url":"https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"}' '{"base_url":"https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"}' '{"url":"https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"}' '{"resource_url":"https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"}' '{"endpoint":"https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"}'; do
-            echo "== data=$V"
-            curl -s -m 120 -A "$UA" -c $CJ -b $CJ -X POST -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" -H 'Content-Type: application/json' \
-              -d "{\"data\":$V,\"connector_version_code\":\"DELUXE_MERCHANT_SERVICES_1.0.0\",\"connector_code\":\"DELUXE_MERCHANT_SERVICES\"}" \
-              "$URL" -o sim.out -w "SIM %{http_code} %{size_download}\n"
-            python3 -c "
-import json
-try:
-  o=json.load(open('sim.out'))
-  lg=o.get('execution_log') or {}
-  print('resource_url', lg.get('resource_url'))
-  print('status', o.get('status'), (o.get('data') or {}).get('is_authentication_functional'))
-  for st in (lg.get('step_execution_logs') or []):
-    print(' STEP', st.get('status'), str(st.get('error_message'))[:200], 'url', st.get('resource_url'), str(st.get('endpoint_response'))[:200])
-except Exception as e: print('ERR',e); print(open('sim.out').read()[:500])
-"
+          echo '{}' > d0.json
+          echo '{"base_resource_url":"https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"}' > d1.json
+          echo '{"base_url":"https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"}' > d2.json
+          echo '{"url":"https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"}' > d3.json
+          for F in d0.json d1.json d2.json d3.json; do
+            echo "== data=$F"
+            python3 -c "import json; d=json.load(open('$F')); print(json.dumps({'data':d,'connector_version_code':'DELUXE_MERCHANT_SERVICES_1.0.0','connector_code':'DELUXE_MERCHANT_SERVICES'}))" > req.json
+            curl -s -m 120 -A "$UA" -c $CJ -b $CJ -X POST -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" -H 'Content-Type: application/json' --data-binary @req.json "$URL" -o sim.out -w "SIM %{http_code} %{size_download}\n"
+            python3 -c "import json; o=json.load(open('sim.out')); lg=o.get('execution_log') or {}; print('resource_url', lg.get('resource_url')); print('status', o.get('status'), (o.get('data') or {}).get('is_authentication_functional')); [print(' STEP', st.get('status'), str(st.get('error_message'))[:200], 'url', st.get('resource_url'), str(st.get('endpoint_response'))[:200]) for st in (lg.get('step_execution_logs') or [])]"
           done
