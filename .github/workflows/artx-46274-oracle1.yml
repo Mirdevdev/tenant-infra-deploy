@@ -1,8 +1,7 @@
 name: artx-46274-oracle1
 on:
-  workflow_dispatch:
-permissions:
-  contents: read
+  workflow_dispatch: {}
+permissions: {contents: read}
 jobs:
   probe:
     runs-on: ubuntu-latest
