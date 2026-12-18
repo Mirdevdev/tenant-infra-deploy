@@ -1,0 +1,19 @@
+name: artx-48139-forgot1
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: forgot-probe
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          for P in /api/security/session/forgot /api/security/forgot-password /api/security/users/forgot-password /api/security/session/reset /api/security/password/forgot /api/security/session/forgot-password; do
+            echo "--- $P"
+            curl -s -m 15 -o w -w "GET %{http_code} %{size_download}\n" "$B$P"; head -c 200 w; echo
+            curl -s -m 15 -o w2 -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app"}' -w "POST %{http_code} %{size_download}\n" "$B$P"; head -c 200 w2; echo
+          done
