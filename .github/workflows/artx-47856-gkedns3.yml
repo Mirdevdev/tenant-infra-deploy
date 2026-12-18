@@ -1,0 +1,28 @@
+name: artx-47856-gkedns3
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: anon-session
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          echo "--- anonymous session (no body)"
+          curl -s -m 30 -D w/h1 -c w/cj1 -o w/b1 -X POST -H 'Content-Type: application/json' -d '{}' "$B/api/security/session" -w "ANON %{http_code}\n"
+          head -c 500 w/b1; echo
+          grep -i authorization w/h1
+          echo "--- anonymous session GET"
+          curl -s -m 30 -D w/h2 -c w/cj2 -o w/b2 "$B/api/security/session" -w "ANGET %{http_code}\n"
+          head -c 300 w/b2; echo; grep -i authorization w/h2
+          echo "--- retry login after 60s"
+          sleep 20
+          curl -s -m 30 -D w/h3 -c w/cj3 -o w/b3 -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "LOGIN %{http_code}\n"
+          head -c 500 w/b3; echo; grep -i authorization w/h3
+          echo "--- other ipd idp id? list identity providers anonymous"
+          curl -s -m 30 -b w/cj1 "$B/api/security/identity-providers" -w "\nIDP %{http_code}\n" | head -c 1000
