@@ -1,0 +1,24 @@
+name: artx-46274-oracle11
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: get-deluxe-testauth-script
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION %{http_code}\n"
+          TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' w/sh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          SID="537ad87c-f29f-4566-af94-9de93b83ad77"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/src.out -w "SCRIPFILE %{http_code} %{size_download}\n" "$B/api/connector/scripts/$SID/file"
+          echo "-----BEGIN----"
+          cat w/src.out
+          echo
+          echo "-----END-----"
