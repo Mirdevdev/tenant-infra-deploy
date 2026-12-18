@@ -1,0 +1,25 @@
+name: artx-48139-docs1
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: docs-probe
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          for P in /docs/api/security/redoc /docs/api/security/ /api/security/openapi.json /api/security/docs /api/openapi.json /openapi.json /api/security/session/me /api/security/session/me/details /api/security/identity-providers /api/config/list-of-values /api/connector/connectors; do
+            echo "--- $P"
+            curl -s -m 20 -o w/o -D w/h -w "%{http_code} %{size_download} %{content_type}\n" "$B$P"
+            head -c 200 w/o; echo
+          done
+          echo "=== POST with empty and alt bodies"
+          for D in '{}' '{"username":"admin","password":"admin"}' '{"email":"anonymous@enable-technologies.app","password":"anonymous"}' '{"anonymous":true}' 'null'; do
+            curl -s -m 20 -o w/o2 -X POST -H 'Content-Type: application/json' -d "$D" "$B/api/security/session" -w "P %{http_code}\n"
+            head -c 200 w/o2; echo
+          done
