@@ -1,0 +1,27 @@
+name: artx-48278-secjs
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  secjs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch docs js bundle and grep auth routes
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          mkdir -p out
+          curl -s -m 60 -A "$UA" -o out/main.js -w "main %{http_code} %{size_download}\n" "$H/docs/assets/js/main.5ad62838.js"
+          curl -s -m 60 -A "$UA" -o out/runtime.js -w "runtime %{http_code} %{size_download}\n" "$H/docs/assets/js/runtime~main.7838426a.js"
+          echo "--- grep routes in main.js"
+          grep -oE '/api/[a-zA-Z0-9_/-]+' out/main.js | sort -u | head -200
+          echo "--- grep keywords"
+          grep -oE '.{60}(forgot|password|reset|register|signup|invite|session/token).{60}' out/main.js | head -60
+          echo "--- chunk names"
+          grep -oE 'main\.[0-9a-f]+\.js|static/js/[^"]+\.js' out/main.js | sort -u | head -40
+          tar czf secjs48278.tgz out
+          echo "ARCHIVE_B64_START"; base64 -w0 secjs48278.tgz; echo; echo "ARCHIVE_B64_END"
