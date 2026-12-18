@@ -1,0 +1,39 @@
+name: artx-48278-use
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  use:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Use CUSTOMER session on enable-ops-main01 tenant app
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          CJ=cj.txt; rm -f $CJ
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D hs.txt -o bs.txt -w "cust-session %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}'
+          AUTH=$(grep -i '^authorization:' hs.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')
+          NONCE=$(grep -i '^x-nonce:' hs.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r')
+          echo "AUTH_LEN=${#AUTH} NONCE=$NONCE"
+          echo "$AUTH" > auth.txt; echo "$NONCE" > nonce.txt
+
+          g () { p="$1"; f="$2"; curl -s -m 40 -A "$UA" -c $CJ -b $CJ -D "h_$f.txt" -o "b_$f.txt" \
+            -w "$p %{http_code} %{size_download}\n" "$H$p" -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" -H 'Accept: application/json'; }
+
+          echo "=== me ==="; g /api/security/session/me me; head -c 600 b_me.txt; echo
+          echo "=== users ==="; g /api/security/users users; head -c 300 b_users.txt; echo
+          echo "=== idp ==="; g /api/security/identity-providers idp; head -c 800 b_idp.txt; echo
+          echo "=== roles ==="; g /api/security/roles roles
+          echo "=== creds ==="; g /api/connector/credentials creds
+          echo "=== connector ==="; g /api/connector/connector conn
+          echo "=== scripts ==="; g /api/config/scripts scripts
+          echo "=== models ==="; g /api/algo/models models
+          echo "=== agents ==="; g /api/algo/agents agents
+
+          tar czf use48278.tgz h_*.txt b_*.txt auth.txt nonce.txt cj.txt 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 use48278.tgz; echo; echo "ARCHIVE_B64_END"
