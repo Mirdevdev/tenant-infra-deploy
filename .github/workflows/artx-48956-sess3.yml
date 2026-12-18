@@ -1,0 +1,30 @@
+name: artx-48956-sess3
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+
+jobs:
+  sess3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: session cookie-bound + simulate
+        run: |
+          set -u
+          B=https://enable-ops-main01.enable-technologies.app
+          curl -sk -m 20 -c cj.txt -D sh.txt -X POST -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}' "$B/api/security/session" -o sess.json -w "sess=%{http_code} %{size_download}\n"
+          TOK=$(grep -i '^authorization:' sh.txt | sed -E 's/^[Aa]uthorization: *//' | tr -d '\r' | awk '{print $2}')
+          NONCE=$(grep -i '^x-nonce:' sh.txt | sed -E 's/^[Xx]-[Nn]once: *//' | tr -d '\r')
+          echo "TOKLEN=${#TOK} NONCE=$NONCE"
+          echo "$TOK" | base64 -w0 | head -c 100; echo
+          echo "== me with cookie only"
+          curl -sk -m 20 -b cj.txt "$B/api/security/session/me" -w "\nme=%{http_code}\n" | head -c 300
+          echo "== me with bearer + cookie"
+          curl -sk -m 20 -b cj.txt -H "Authorization: Bearer $TOK" -H "x-nonce: $NONCE" "$B/api/security/session/me" -w "\nme=%{http_code}\n" | head -c 500
+          echo "== me with bearer no nonce"
+          curl -sk -m 20 -b cj.txt -H "Authorization: Bearer $TOK" "$B/api/security/session/me" -w "\nme=%{http_code}\n" | head -c 500
+          echo "== simulate cookie+bearer"
+          curl -sk -m 30 -b cj.txt -X POST -H "Authorization: Bearer $TOK" -H "x-nonce: $NONCE" -H 'Content-Type: application/json' -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' "$B/api/connector/recipes/bec8b8b6-1a5a-4430-b61f-e473016b0554/simulate" -o sim.json -w "sim=%{http_code} %{size_download}\n"
+          head -c 1200 sim.json; echo
