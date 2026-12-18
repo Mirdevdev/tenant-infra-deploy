@@ -1,0 +1,67 @@
+name: artx-48848b-me
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48848b.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check session/me for the 200 Bearers and probe security routes
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          A_F8='Bearer Adlyl4x4C+Kku6IjfuYu2RzXCVoblPMLSFxUm1sj1ZjgsOCSib2QtVOT72cyAd32kuABW8LUSJkKGdy3lC5tQe/gfE8ZfCaoWM6tTf7AFdp+iU9dDwAWuN0I7X5y8AC+UPKgBcAM0HGQVB9BCivATCKpqfyPrwSMkxwbgqGeP3cY4OtnN0Sj+w7LLofxkA5Q2wgeNZtSp3eIcLlmxYXvkicHsLk58iFABhmCPl1EXaJvS9u8abU2e0z8yd1v9RuxczboDuoFMM6Abnw0FJv9NW+c1mC6B/MnQmvRwavkUYC6lnL8WpupH56/OcY/5wvNOfF++mnptCg='
+          N_F8='01a28b7b-6d7b-73f8-bb6a-db53c368214c-1797636451'
+          A_PT='Bearer ASlGrEJKjLU5XmdC8xCSd8rGsDO2Njq4Q+dQa0OcwgNbURquO1MBFVZuVJE4b8MlD8CmGEFTJyPe7QpXzBwUp73kF9Kqy2cEwTTslVJGhl1XkvFJmUTS1WkK6JOZeFhUMXgn+Yn4zSVW8KKgbT9au77P8LJJC29ycDni3q/7Np/dQORaLuh0fmKSxVcNGneIXaCVxSwEkjV6Y2mFOeb2wENWdqtNwNSiX62CIwYjsQjPf39XHgWDCZ7xSpvXj1z0jFrx8a+b5xwuPCYL+7572ya2Ww5L9YXZv3Fse3nd6bXMWkCFdaqxKrU+3NRJzpE6gkV3ew=='
+          N_PT='01a28b7d-998f-7110-adf8-c0f3d9b18ecf-1797636594'
+
+          echo "=== A. session/me with the two 200 Bearers ==="
+          curl -s -m 30 -A "$UA" -D $OUT/h_me_f8.txt -o $OUT/b_me_f8.txt \
+            -w "me_f8 %{http_code} %{size_download}\n" "$H/api/security/session/me" \
+            -H "Authorization: $A_F8" -H "x-nonce: $N_F8"
+          head -c 800 $OUT/b_me_f8.txt; echo
+          curl -s -m 30 -A "$UA" -D $OUT/h_me_pt.txt -o $OUT/b_me_pt.txt \
+            -w "me_pt %{http_code} %{size_download}\n" "$H/api/security/session/me" \
+            -H "Authorization: $A_PT" -H "x-nonce: $N_PT"
+          head -c 800 $OUT/b_me_pt.txt; echo
+
+          echo "=== B. can these Bearers read /api/security/users, /api/connector/credentials, /api/security/identity-providers? ==="
+          curl -s -m 30 -A "$UA" -o $OUT/b_users_f8.txt -w "users_f8 %{http_code} %{size_download}\n" \
+            "$H/api/security/users" -H "Authorization: $A_F8" -H "x-nonce: $N_F8"
+          head -c 400 $OUT/b_users_f8.txt; echo
+          curl -s -m 30 -A "$UA" -o $OUT/b_creds_f8.txt -w "creds_f8 %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials" -H "Authorization: $A_F8" -H "x-nonce: $N_F8"
+          head -c 600 $OUT/b_creds_f8.txt; echo
+          curl -s -m 30 -A "$UA" -o $OUT/b_creds_pt.txt -w "creds_pt %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials" -H "Authorization: $A_PT" -H "x-nonce: $N_PT"
+          head -c 600 $OUT/b_creds_pt.txt; echo
+          curl -s -m 30 -A "$UA" -o $OUT/b_users_pt.txt -w "users_pt %{http_code} %{size_download}\n" \
+            "$H/api/security/users" -H "Authorization: $A_PT" -H "x-nonce: $N_PT"
+          head -c 400 $OUT/b_users_pt.txt; echo
+
+          echo "=== C. identity read routes for the registered identity ==="
+          curl -s -m 30 -A "$UA" -o $OUT/b_id_get.txt -w "ident_get %{http_code} %{size_download}\n" \
+            "$H/api/security/identities/01a28b15-c5a9-7194-b670-22aa1540d7bf" \
+            -H "Authorization: $A_PT" -H "x-nonce: $N_PT"
+          head -c 600 $OUT/b_id_get.txt; echo
+
+          echo "=== D. credentials/reset on the email ==="
+          for BODY in '{"email":"artx48641b@enable-technologies.app"}' '{"email":"artx48641b@enable-technologies.app","principal_type":"CUSTOMER"}'; do
+            echo "BODY=$BODY"
+            curl -s -m 30 -A "$UA" -D $OUT/h_reset.txt -o $OUT/b_reset.txt \
+              -w "reset %{http_code} %{size_download}\n" -X POST \
+              "$H/api/security/identities/credentials/reset" -H 'Content-Type: application/json' -d "$BODY"
+            head -c 400 $OUT/b_reset.txt; echo
+          done
+
+          echo "=== E. archive ==="
+          tar czf out48848b.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48848b.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
