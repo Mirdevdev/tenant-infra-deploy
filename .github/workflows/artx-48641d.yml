@@ -1,0 +1,37 @@
+name: artx-48641-secjs
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48641d.yml'
+permissions:
+  contents: read
+jobs:
+  secjs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch docs JS bundle and inspect the login/session payload shape
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          mkdir -p out
+          curl -s -m 60 -A "$UA" -o out/docs.html -w "docs %{http_code} %{size_download}\n" "$H/docs/"
+          grep -oE 'assets/js/[^"]+\.js' out/docs.html | sort -u | head -20
+          for J in $(grep -oE 'assets/js/[^"]+\.js' out/docs.html | sort -u | head -5); do
+            curl -s -m 60 -A "$UA" -o "out/$(basename $J)" -w "$J %{http_code} %{size_download}\n" "$H/docs/$J"
+          done
+          echo "--- routes in main.js"
+          grep -oE '/api/[a-zA-Z0-9_/{}-]+' out/main*.js 2>/dev/null | sort -u | head -100
+          echo "--- session context"
+          grep -oE '.{200}api/security/session.{200}' out/main*.js 2>/dev/null | head -20
+          echo "--- identity_provider_id context"
+          grep -oE '.{150}identity_provider_id.{150}' out/main*.js 2>/dev/null | head -20
+          echo "--- principal_type context"
+          grep -oE '.{150}principal_type.{150}' out/main*.js 2>/dev/null | head -20
+          echo "--- list files sizes"
+          ls -la out
+          tar czf out48641d.tgz out
+          echo "ARCHIVE_B64_START"; base64 -w0 out48641d.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
