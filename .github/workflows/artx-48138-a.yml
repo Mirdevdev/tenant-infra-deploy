@@ -1,0 +1,25 @@
+name: artx-48138-nvcu-a
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: nvcu-prod01 probes
+        shell: bash
+        run: |
+          set +e
+          for U in "https://nvfcu-prod01.enable-technologies.app/api/security/session/token" "https://apply.smallbusiness.nuvisioncu.org/api/security/session/token" "https://nvfcu-prod01.enable-technologies.app/" "https://apply.smallbusiness.nuvisioncu.org/"; do
+            echo "=== $U"
+            curl -s -m 30 -D - -o /tmp/b.$$ "$U" -w "\nCODE %{http_code} SIZE %{size_download}\n" | head -25
+            echo "--- body head"
+            head -c 800 /tmp/b.$$; echo
+          done
+          echo "=== POST token probes"
+          for U in "https://nvfcu-prod01.enable-technologies.app/api/security/session/token" "https://apply.smallbusiness.nuvisioncu.org/api/security/session/token"; do
+            curl -s -m 30 -D - -o /tmp/p.$$ -X POST -H 'Content-Type: application/json' -d '{}' "$U" -w "\nPOSTCODE %{http_code}\n" | head -20
+            head -c 600 /tmp/p.$$; echo
+          done
