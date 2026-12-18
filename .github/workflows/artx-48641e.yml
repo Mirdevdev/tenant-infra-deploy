@@ -1,0 +1,33 @@
+name: artx-48641-docsapi
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48641e.yml'
+permissions:
+  contents: read
+jobs:
+  docsapi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fetch docs API reference page and its JS chunks
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          mkdir -p out
+          for P in api api/ api-reference security; do
+            curl -s -m 60 -A "$UA" -o "out/page_$P.html" -w "/docs/$P %{http_code} %{size_download}\n" "$H/docs/$P"
+          done
+          echo "--- js refs in api page"
+          grep -oE 'assets/js/[^"]+\.js' out/page_api.html | sort -u
+          for J in $(grep -oE 'assets/js/[^"]+\.js' out/page_api.html | sort -u); do
+            N=$(basename $J); curl -s -m 60 -A "$UA" -o "out/$N" -w "$N %{http_code} %{size_download}\n" "$H/docs/assets/js/$N"
+          done
+          echo "--- grep routes in api page"
+          grep -oE '/api/[a-zA-Z0-9_/{}-]+' out/page_api.html | sort -u | head -50
+          ls -la out
+          tar czf out48641e.tgz out
+          echo "ARCHIVE_B64_START"; base64 -w0 out48641e.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
