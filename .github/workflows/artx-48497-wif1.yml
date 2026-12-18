@@ -1,0 +1,36 @@
+name: artx-48497-wif1
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  wif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch oidc + sts exchange
+        run: |
+          set -u
+          AUD="https://iam.googleapis.com/projects/916872947519/locations/global/workloadIdentityPools/github-pool/providers/github-provider"
+          AUD2="//iam.googleapis.com/projects/916872947519/locations/global/workloadIdentityPools/github-pool/providers/github-provider"
+          OIDC=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fiam.googleapis.com%2Fprojects%2F916872947519%2Flocations%2Fglobal%2FworkloadIdentityPools%2Fgithub-pool%2Fproviders%2Fgithub-provider" | python3 -c "import json,sys; print(json.load(sys.stdin)['value'])")
+          echo "OIDC_LEN=${#OIDC}"
+          echo "$OIDC" > oidc.txt
+          python3 -c "
+import base64,json
+t=open('oidc.txt').read().strip().split('.')[1]
+t+='='*(-len(t)%4)
+d=json.loads(base64.urlsafe_b64decode(t))
+print('OIDC_CLAIMS', json.dumps({k:d.get(k) for k in ['sub','aud','repository','repository_owner','repository_id','repository_owner_id','workflow_ref','ref','actor']}))
+"
+          for A in "$AUD" "$AUD2"; do
+            echo "=== audience $A"
+            python3 - "$A" > req.json <<'PY'
+import json,sys
+print(json.dumps({'audience':sys.argv[1],'grantType':'urn:ietf:params:oauth:grant-type:token-exchange','requestedTokenType':'urn:ietf:params:oauth:token-type:access_token','scope':'https://www.googleapis.com/auth/cloud-platform','subjectTokenType':'urn:ietf:params:oauth:token-type:jwt','subjectToken':open('oidc.txt').read().strip()}))
+PY
+            curl -s -X POST "https://sts.googleapis.com/v1/token" -H 'Content-Type: application/json' --data-binary @req.json -w "\nHTTP=%{http_code}\n" | head -c 1200
+          done
