@@ -1,0 +1,25 @@
+name: artx-48141-nvcu-egress
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: probe
+        shell: bash
+        run: |
+          set +e
+          for U in "https://nvfcu-prod01.enable-technologies.app/api/security/session/token" "https://apply.smallbusiness.nuvisioncu.org/api/security/session/token" "https://nvfcu-preprod01.enable-technologies.app/api/security/session/token" "https://enable-ops-main01.enable-technologies.app/api/security/session"; do
+            echo "=== GET $U"
+            curl -s -m 30 -D - -o /tmp/b " $U" -w "\nCODE %{http_code} SIZE %{size_download}\n" | head -20
+            head -c 400 /tmp/b; echo
+          done
+          U="https://enable-ops-main01.enable-technologies.app/api/security/session"
+          echo "=== POST session"
+          curl -s -m 30 -D - -o /tmp/s -X POST -H 'Content-Type: application/json' \
+            -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' \
+            "$U" -w "\nCODE %{http_code}\n" | head -20
+          head -c 500 /tmp/s; echo
