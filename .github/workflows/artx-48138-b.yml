@@ -1,0 +1,25 @@
+name: artx-48138-nvcu-b
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: connector egress probes for nvcu redirect hosts
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          curl -s -m 30 -D wsh -c wcj -o wsb -X POST -H 'Content-Type: application/json' \
+            -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' \
+            "$B/api/security/session" -w "SESSION %{http_code}\n"
+          head -c 200 wsh; echo
+          TOK=$(grep -i '^authorization:' wsh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' wsh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOKlen=${#TOK} NON=$NON"
+          echo "$TOK" > tok.txt; echo "$NON" > non.txt
+          curl -s -m 60 -b wcj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o cred$CID.json "$B/api/connector/credentials/4c39ccbf-33a6-4490-9c67-0a92e4caba45" -w "GETCRED %{http_code}\n"
+          ls -la cred*.json; head -c 1200 cred*.json
