@@ -1,0 +1,21 @@
+name: artx-44637b-masters
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe masters parallel
+        run: |
+          for ip in 34.94.141.132 34.105.41.121 34.168.87.215 35.227.108.154 34.150.193.8 35.253.37.253 34.162.37.11; do
+            ( echo -n "$ip -> "; curl -sk -o /tmp/v_$ip -m 8 -w '%{http_code} %{size_download} %{time_connect}\n' "https://$ip/version" || true; head -c 200 /tmp/v_$ip 2>/dev/null; echo ) &
+          done
+          wait
+          echo "=== tcp ==="
+          for ip in 34.94.141.132 34.105.41.121 34.168.87.215 35.227.108.154 34.150.193.8 35.253.37.253 34.162.37.11; do
+            timeout 6 bash -c "echo > /dev/tcp/$ip/443" && echo "$ip:443 open" || echo "$ip:443 closed/filtered"
+          done
