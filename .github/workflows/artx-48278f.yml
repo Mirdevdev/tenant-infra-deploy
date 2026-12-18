@@ -1,0 +1,52 @@
+name: artx-48278-anon
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  anon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Probe anon session payloads + initialize + identitytoolkit
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          CJ=cj2.txt; rm -f $CJ
+          echo "=== A. exact original anon payload username/password ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_a.txt -o b_a.txt -w "anon %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"username":"admin","password":"admin"}'
+          grep -i -E '^(HTTP|authorization|x-nonce|set-cookie)' h_a.txt | cut -c1-200; echo "--- body"; head -c 400 b_a.txt; echo
+
+          echo "=== B. session/initialize CUSTOMER ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_b.txt -o b_b.txt -w "init %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session/initialize" -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}'
+          grep -i -E '^(HTTP|authorization|x-nonce|set-cookie)' h_b.txt | cut -c1-200; echo "--- body"; head -c 600 b_b.txt; echo
+
+          echo "=== C. session with only principal_type CUSTOMER (new anonymous authorize path) ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_c.txt -o b_c.txt -w "authorize-cust %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}'
+          grep -i -E '^(HTTP|authorization|x-nonce|set-cookie)' h_c.txt | cut -c1-200; echo "--- body"; head -c 400 b_c.txt; echo
+
+          echo "=== D. session with identity_platform_provider_type only (anonymous provider) ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_d.txt -o b_d.txt -w "authorize-anonprov %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"identity_platform_provider_type":"ANONYMOUS"}'
+          grep -i -E '^(HTTP|authorization|x-nonce|set-cookie)' h_d.txt | cut -c1-200; echo "--- body"; head -c 400 b_d.txt; echo
+
+          echo "=== E. session with principal_type USER ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_e.txt -o b_e.txt -w "authorize-user %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"USER"}'
+          grep -i -E '^(HTTP|authorization|x-nonce|set-cookie)' h_e.txt | cut -c1-200; echo "--- body"; head -c 400 b_e.txt; echo
+
+          echo "=== F. GET /api/security/identities (anon?) ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_f.txt -o b_f.txt -w "identities %{http_code} %{size_download}\n" "$H/api/security/identities"
+          head -c 800 b_f.txt; echo
+
+          echo "=== G. GET identities readAllPublic -> /api/security/identities?principal_type=CUSTOMER ==="
+          curl -s -m 30 -A "$UA" -c $CJ -b $CJ -D h_g.txt -o b_g.txt -w "identities-cust %{http_code} %{size_download}\n" "$H/api/security/identities?principal_type=CUSTOMER"
+          head -c 1500 b_g.txt; echo
+
+          tar czf anon48278.tgz h_*.txt b_*.txt cj2.txt 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 anon48278.tgz; echo; echo "ARCHIVE_B64_END"
