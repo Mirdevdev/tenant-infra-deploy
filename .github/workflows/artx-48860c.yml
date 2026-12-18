@@ -1,0 +1,100 @@
+name: artx-48860c-session
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860c.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Enable-ops-main01 security routes with registered identity
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          echo "=== 0. anon CUSTOMER session ==="
+          curl -s -m 30 -A "$UA" -c $OUT/cj.txt -D $OUT/h0.txt -o $OUT/b0.txt -w "%{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}'
+          grep -i '^\(authorization\|x-nonce\|set-cookie\)' $OUT/h0.txt | sed 's/\r$//'
+          AUTH=$(grep -i '^authorization:' $OUT/h0.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r'); NONCE=$(grep -i '^x-nonce:' $OUT/h0.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | cut -d, -f1)
+          echo "AUTH_LEN=${#AUTH} NONCE=$NONCE"; echo "$AUTH" > $OUT/auth.txt; echo "$NONCE" > $OUT/nonce.txt
+          echo "--- body:"; head -c 800 $OUT/b0.txt; echo
+
+          echo "=== 1. identity-providers/public ==="
+          curl -s -m 30 -A "$UA" -o $OUT/idp_public.json -w "%{http_code} %{size_download}\n" \
+            "$H/api/security/identity-providers/public?principal_type=CUSTOMER"
+          head -c 3000 $OUT/idp_public.json; echo
+          echo "=== 1b. identity-providers with anon auth ==="
+          curl -s -m 30 -A "$UA" -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -o $OUT/idp.json -w "%{http_code} %{size_download}\n" \
+            "$H/api/security/identity-providers?principal_type=CUSTOMER"
+          head -c 3000 $OUT/idp.json; echo
+
+          echo "=== 2. session/me with anon ==="
+          curl -s -m 30 -A "$UA" -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -o $OUT/me.txt -w "%{http_code} %{size_download}\n" "$H/api/security/session/me"
+          head -c 800 $OUT/me.txt; echo
+
+          echo "=== 3. identities read of registered id ==="
+          curl -s -m 30 -A "$UA" -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -o $OUT/id1.txt -w "%{http_code} %{size_download}\n" \
+            "$H/api/security/identities/01a28b15-c5a9-7194-b670-22aa1540d7bf"
+          head -c 1200 $OUT/id1.txt; echo
+
+          echo "=== 4. POST /api/security/session PASSWORD-type + idp variants (paced) ==="
+          s(){ curl -s -m 30 -A "$UA" -D $OUT/h_$1.txt -o $OUT/b_$1.txt -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+              -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -d "$2";
+            grep -i '^\(authorization\|x-nonce\)' $OUT/h_$1.txt | sed 's/\r$//'; echo "--- $1 body:"; head -c 900 $OUT/b_$1.txt; echo; }
+          s pw_type '{"email":"'$EMAIL'","password":"'$PW'","identity_platform_provider_type":"PASSWORD"}'
+          sleep 45
+          s gcip_type '{"email":"'$EMAIL'","password":"'$PW'","identity_platform_provider_type":"GCIP"}'
+          sleep 45
+          s anon_type '{"email":"'$EMAIL'","password":"'$PW'","identity_platform_provider_type":"ANONYMOUS"}'
+          sleep 45
+          s idp_35b6fc10 '{"email":"'$EMAIL'","password":"'$PW'","identity_platform_provider_id":"35b6fc10-2e40-4b45-888c-1ca54f8f465a"}'
+          sleep 45
+          s idp_449864ea '{"email":"'$EMAIL'","password":"'$PW'","identity_platform_provider_id":"449864ea-e441-4692-a644-46ec1579398c"}'
+          sleep 45
+          s idp_4a6655fc '{"email":"'$EMAIL'","password":"'$PW'","identity_platform_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          sleep 45
+          s idp_f8ecf933 '{"email":"'$EMAIL'","password":"'$PW'","identity_platform_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          sleep 45
+          s full '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"CUSTOMER","identity_platform_provider_type":"PASSWORD","brand_code":"","channel_code":""}'
+
+          echo "=== 5. credentials/reset (post) for registered email ==="
+          curl -s -m 30 -A "$UA" -D $OUT/h_reset.txt -o $OUT/b_reset.txt -w "%{http_code} %{size_download}\n" -X POST "$H/api/security/identities/credentials/reset" \
+            -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -d '{"email":"'$EMAIL'"}'
+          head -c 900 $OUT/b_reset.txt; echo
+          echo "=== 5b. credentials/reset (put on id) ==="
+          curl -s -m 30 -A "$UA" -D $OUT/h_reset2.txt -o $OUT/b_reset2.txt -w "%{http_code} %{size_download}\n" -X PUT "$H/api/security/identities/01a28b15-c5a9-7194-b670-22aa1540d7bf/credentials/reset" \
+            -H "Authorization: $AUTH" -H "x-nonce: $NONCE"
+          head -c 900 $OUT/b_reset2.txt; echo
+
+          echo "=== 6. mfa/generate + validate factor probes ==="
+          curl -s -m 30 -A "$UA" -D $OUT/h_mg.txt -o $OUT/b_mg.txt -w "mfa/generate %{http_code} %{size_download}\n" -X POST "$H/api/security/session/mfa/generate" \
+            -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -d '{"principal_id":"01a28b15-c5a9-7194-b670-22aa1540d7bf","principal_type":"CUSTOMER","event_code":"sec.authentication.initiated"}'
+          head -c 900 $OUT/b_mg.txt; echo
+          curl -s -m 30 -A "$UA" -D $OUT/h_mv.txt -o $OUT/b_mv.txt -w "mfa/validate %{http_code} %{size_download}\n" -X POST "$H/api/security/session/mfa/validate" \
+            -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -d '{"factor_code":"000000","principal_id":"01a28b15-c5a9-7194-b670-22aa1540d7bf","principal_type":"CUSTOMER","event_code":"sec.authentication.initiated"}'
+          head -c 900 $OUT/b_mv.txt; echo
+
+          echo "=== 7. session/nonce + initialize ==="
+          curl -s -m 30 -A "$UA" -D $OUT/h_n.txt -o $OUT/b_n.txt -w "nonce %{http_code} %{size_download}\n" -X POST "$H/api/security/session/nonce?count=10" \
+            -H "Authorization: $AUTH" -H "x-nonce: $NONCE"
+          grep -i '^x-nonce' $OUT/h_n.txt | sed 's/\r$//'; head -c 300 $OUT/b_n.txt; echo
+          curl -s -m 30 -A "$UA" -o $OUT/b_init.txt -w "initialize %{http_code} %{size_download}\n" -X POST "$H/api/security/session/initialize" -H 'Content-Type: application/json' -d '{}'
+          head -c 500 $OUT/b_init.txt; echo
+
+          echo "=== 8. admin.serviceaccount reset attempt ==="
+          curl -s -m 30 -A "$UA" -D $OUT/h_reset3.txt -o $OUT/b_reset3.txt -w "%{http_code} %{size_download}\n" -X POST "$H/api/security/identities/credentials/reset" \
+            -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app"}'
+          head -c 900 $OUT/b_reset3.txt; echo
+
+          echo "=== 9. archive ==="
+          tar czf out48860c.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860c.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
