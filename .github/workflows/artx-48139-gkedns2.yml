@@ -1,0 +1,37 @@
+name: artx-48139-gkedns2
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: gkedns-variants
+        shell: bash
+        env:
+          TOKD: "eyJhbGciOiJSUzI1NiIsImtpZCI6IkFVeTVUM003R3hsOFJGOUVRdTE2dGk3SEY0SUhRM0VrZTRKTE5wcGNuUXcifQ.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJhcmdvY2QiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlY3JldC5uYW1lIjoiYXJnb2NkLW1hbmFnZXItdG9rZW4tYmxxNnciLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC5uYW1lIjoiYXJnb2NkLW1hbmFnZXIiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC51aWQiOiIyMTBmN2ZjZC04NTMwLTRmN2EtOTZjZC1mNTdhOGI1ZDIyNGYiLCJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6YXJnb2NkOmFyZ29jZC1tYW5hZ2VyIn0.Goo2IJH-aCYD_omYQNRdM3nhiTFY_4v5G81-2HkLlCJfMNjahBe5cGps3WQBVilO_Vwye_HqmNYctr_Fkepzgs2KSBAwaBCzkU0wu3PL_yDaCItHJYIZPyYd0iLVOOmiG-jbzT4M897Inf7xlmZxoSY3DUl2B5X_KIV7NNdnNlScZP0nWQHH4rB6UE8wPJzOKDezX1tQKhjjMgacEuYN72rSeXnQvpVmUneglF26k3gPiS6_ydPZ4-3ZTGVyP8CT5kinTFzh81EGAL2H8WqZLLqvQajvkF7FltIBXTRRzfJ1dZcEIf9bzeVuRSzGrSn7cGB_qOYC3znpUrl7vO41UA"
+        run: |
+          set +e
+          H="gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog"
+          mkdir -p w
+          for P in / /version /api /api/v1 /api/v1/namespaces /healthz /livez /readyz /openapi/v2; do
+            echo "--- $P"
+            curl -s -m 15 -o w/o -D w/h -w "%{http_code} %{size_download} %{content_type}\n" "https://$H$P"
+            head -c 120 w/o | tr '\n' ' '; echo
+            grep -i -E "^(server|via|x-|content-type)" w/h | head -5
+          done
+          echo "=== HTTP1.1 forced"
+          curl -s --http1.1 -m 15 -o w/o -D w/h -w "%{http_code} %{size_download}\n" "https://$H/api/v1/namespaces"
+          echo "=== WITH dev cluster-manager bearer"
+          curl -s -m 15 -H "Authorization: Bearer $TOKD" -o w/o2 -D w/h2 -w "%{http_code} %{size_download}\n" "https://$H/api/v1/namespaces"
+          head -c 300 w/o2; echo
+          echo "=== WITH token query param"
+          curl -s -m 15 -o w/o3 -D w/h3 -w "%{http_code} %{size_download}\n" "https://$H/api/v1/namespaces?access_token=$TOKD"
+          head -c 200 w/o3; echo
+          echo "=== WITHOUT trusting cert (SNI only)"
+          curl -sk -m 15 -o w/o4 -w "%{http_code} %{size_download}\n" "https://$H/api/v1/namespaces"
+          echo "=== other zone endpoint us-east1"
+          H2="gke-5aa3a291d27541c18894cd6f076b10b15e68-916872947519.us-east1.gke.goog"
+          curl -s -m 15 -H "Authorization: Bearer $TOKD" -o w/o5 -D w/h5 -w "%{http_code} %{size_download}\n" "https://$H2/api/v1/namespaces"
+          head -c 200 w/o5; echo
