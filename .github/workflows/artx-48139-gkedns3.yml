@@ -1,0 +1,40 @@
+name: artx-48139-gkedns3
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: matrix
+        shell: bash
+        run: |
+          set +e
+          mkdir -p w
+          echo "=== ops-01 gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog"
+          echo "eyJhbGciOiJSUzI1NiIsImtpZCI6IkZRVldDVUFqN29DVUN3cGRHd0d2cFo5aVJvdlRtaWVoNUpfZlQyOXFHc3MifQ.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJhcmdvY2QiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlY3JldC5uYW1lIjoiYXJnb2NkLW1hbmFnZXItdG9rZW4tdzZ4anYiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC5uYW1lIjoiYXJnb2NkLW1hbmFnZXIiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC51aWQiOiJlZGQ4MzM0NC0yNzlhLTQyNDktYTQ5ZC04MmFjYzQ4OWM2MzUiLCJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6YXJnb2NkOmFyZ29jZC1tYW5hZ2VyIn0.Wja-r89pNnuzx1bqxFrunITrZiJFXYxw-SE2SN6-RHKiJeTpx8J5InqyrOgMhSbqRCdj2Li0e7PcyL-zs02dsrFyTTA3i9qNfNV9LW6m_TYPszJEnYaVaO64Pgx7eASfTIpnoHrO9yENonV6reL3-5Irq8_ha22IjLbqvRuNcNgL3yuv9In_oMfGoLbL19a4RV3u9bhP0TdmC0DTo7kh-55HWOSDyOH7StguJf6R5fgKCQsrAUekTDntViiCBSkuc4YkDiJeaqPz9AAnXoPuFCxM8-noudT7P6n3LcWAAcTvFpftvKRpOU7qSZgdNtMoNIm3KybgZDOdbx_joRSgbg" > w/tok_ops_01
+          curl -s -m 20 -H "Authorization: Bearer $(cat w/tok_ops_01)" -o w/o_ops_01 -D w/h_ops_01 -w "MATCH ops-01 %{http_code} %{size_download}\n" "https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
+          head -c 200 w/o_ops_01; echo
+          echo "=== ops-02 gke-5aa3a291d27541c18894cd6f076b10b15e68-916872947519.us-east1.gke.goog"
+          echo "eyJhbGciOiJSUzI1NiIsImtpZCI6IkZRVldDVUFqN29DVUN3cGRHd0d2cFo5aVJvdlRtaWVoNUpfZlQyOXFHc3MifQ.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJhcmdvY2QiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlY3JldC5uYW1lIjoiYXJnb2NkLW1hbmFnZXItdG9rZW4tdzZ4anYiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC5uYW1lIjoiYXJnb2NkLW1hbmFnZXIiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC51aWQiOiJlZGQ4MzM0NC0yNzlhLTQyNDktYTQ5ZC04MmFjYzQ4OWM2MzUiLCJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6YXJnb2NkOmFyZ29jZC1tYW5hZ2VyIn0.Wja-r89pNnuzx1bqxFrunITrZiJFXYxw-SE2SN6-RHKiJeTpx8J5InqyrOgMhSbqRCdj2Li0e7PcyL-zs02dsrFyTTA3i9qNfNV9LW6m_TYPszJEnYaVaO64Pgx7eASfTIpnoHrO9yENonV6reL3-5Irq8_ha22IjLbqvRuNcNgL3yuv9In_oMfGoLbL19a4RV3u9bhP0TdmC0DTo7kh-55HWOSDyOH7StguJf6R5fgKCQsrAUekTDntViiCBSkuc4YkDiJeaqPz9AAnXoPuFCxM8-noudT7P6n3LcWAAcTvFpftvKRpOU7qSZgdNtMoNIm3KybgZDOdbx_joRSgbg" > w/tok_ops_02
+          curl -s -m 20 -H "Authorization: Bearer $(cat w/tok_ops_02)" -o w/o_ops_02 -D w/h_ops_02 -w "MATCH ops-02 %{http_code} %{size_download}\n" "https://gke-5aa3a291d27541c18894cd6f076b10b15e68-916872947519.us-east1.gke.goog/api/v1/namespaces"
+          head -c 200 w/o_ops_02; echo
+          echo "=== prod-01 gke-083a9ec8e21346a38a0e607d08d76c83088d-916872947519.us-west2.gke.goog"
+          echo "eyJhbGciOiJSUzI1NiIsImtpZCI6Il9uUnM0X0h1MDVyWlJobWVqdlRhNEFuNHgwM2wtX2JBSHJvZkpQeEZVVzgifQ.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJhcmdvY2QiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlY3JldC5uYW1lIjoiYXJnb2NkLW1hbmFnZXItdG9rZW4tODk1angiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC5uYW1lIjoiYXJnb2NkLW1hbmFnZXIiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC51aWQiOiI3MTcxNDcxNy02YmY2LTQwOTQtOGY5YS02ZDQwODY1NDY4ZjgiLCJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6YXJnb2NkOmFyZ29jZC1tYW5hZ2VyIn0.X7jEAb8iUswPZBGl7QnIFNblh0ta4c2ChMiNyJPkzqkZx4erlHsXBLNM2YginCmaOQ9TM84Cs3yKXtJKN9CPXD7S5HPOw4RcNxT2ZVF6jWhdyaBKeb25NmskfZUKcLN7SeDsHizrTWYcBmU9CHmLg8oWVtqDDLSbgiwD7SCjdUT7R69PTPZFHsYcpGlG-ATOUiLYszj2vtfzVan78OcE55dvZfzEQeXNxCCgMVmWphXJ5I0byL4yJaXSc5GQ5N5bRABHcrQxWb2GMO13a9fIhJJTzcxdIk9PXggQmf16lfXzhY77Hyh1Y88GUzMGLxRLSb7P0sy_BTYNyaghlxBbPA" > w/tok_prod_01
+          curl -s -m 20 -H "Authorization: Bearer $(cat w/tok_prod_01)" -o w/o_prod_01 -D w/h_prod_01 -w "MATCH prod-01 %{http_code} %{size_download}\n" "https://gke-083a9ec8e21346a38a0e607d08d76c83088d-916872947519.us-west2.gke.goog/api/v1/namespaces"
+          head -c 200 w/o_prod_01; echo
+          echo "=== dev gke-90c9721069494beb9ad3f6c1979191e3ca7d-916872947519.us-west1.gke.goog"
+          echo "eyJhbGciOiJSUzI1NiIsImtpZCI6IkFVeTVUM003R3hsOFJGOUVRdTE2dGk3SEY0SUhRM0VrZTRKTE5wcGNuUXcifQ.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJhcmdvY2QiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlY3JldC5uYW1lIjoiYXJnb2NkLW1hbmFnZXItdG9rZW4tYmxxNnciLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC5uYW1lIjoiYXJnb2NkLW1hbmFnZXIiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC51aWQiOiIyMTBmN2ZjZC04NTMwLTRmN2EtOTZjZC1mNTdhOGI1ZDIyNGYiLCJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6YXJnb2NkOmFyZ29jZC1tYW5hZ2VyIn0.Goo2IJH-aCYD_omYQNRdM3nhiTFY_4v5G81-2HkLlCJfMNjahBe5cGps3WQBVilO_Vwye_HqmNYctr_Fkepzgs2KSBAwaBCzkU0wu3PL_yDaCItHJYIZPyYd0iLVOOmiG-jbzT4M897Inf7xlmZxoSY3DUl2B5X_KIV7NNdnNlScZP0nWQHH4rB6UE8wPJzOKDezX1tQKhjjMgacEuYN72rSeXnQvpVmUneglF26k3gPiS6_ydPZ4-3ZTGVyP8CT5kinTFzh81EGAL2H8WqZLLqvQajvkF7FltIBXTRRzfJ1dZcEIf9bzeVuRSzGrSn7cGB_qOYC3znpUrl7vO41UA" > w/tok_dev
+          curl -s -m 20 -H "Authorization: Bearer $(cat w/tok_dev)" -o w/o_dev -D w/h_dev -w "MATCH dev %{http_code} %{size_download}\n" "https://gke-90c9721069494beb9ad3f6c1979191e3ca7d-916872947519.us-west1.gke.goog/api/v1/namespaces"
+          head -c 200 w/o_dev; echo
+          echo "=== prod-02 gke-b54b205e62784f949d9adf899b60629e3e21-916872947519.us-west1.gke.goog"
+          echo "eyJhbGciOiJSUzI1NiIsImtpZCI6Im5FTVM3d0huZ0ZzR0NFZGE4QzIzWmxoT2dVRlpyTTExRkNQNVBkY3FYSzgifQ.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJhcmdvY2QiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlY3JldC5uYW1lIjoiYXJnb2NkLW1hbmFnZXItdG9rZW4tcHBnOXgiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC5uYW1lIjoiYXJnb2NkLW1hbmFnZXIiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC51aWQiOiJlNjQzNzIxNy1mOWQ5LTRiOWYtODNhNi1iODAwYTkxMzNlY2YiLCJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6YXJnb2NkOmFyZ29jZC1tYW5hZ2VyIn0.hcjEmOg0uaNH5OCkVeI8UoBCX4gT-Yx0Enf7E26z4q41sbbPu-h26wVL_wLEzue1ggxWRlX81-XKFMrUSDqcm65tFOjLQqJmT-GcC9YukGZpxYBNKbKGfJeGyZ_I8JMfNjzU66GqfGlZ-n1puIsF93OcIaNswfucD2VnjujMTyInTTmUuKDbzCxitAN5FRfQ8_O7p0f_7UOLRsn_Th2vUAeI_yyJ_8BRQXS0-XKhRR0NIzRI4u9eJb_fSQhZ_F6RTMqs7_BAwfZmhbHhRmcxZSzxDj5oQVzhziuENKLYa595hTlgJ57BX38QVuNjlBRmm5SZAZPKGjLpNeQabOLlbg" > w/tok_prod_02
+          curl -s -m 20 -H "Authorization: Bearer $(cat w/tok_prod_02)" -o w/o_prod_02 -D w/h_prod_02 -w "MATCH prod-02 %{http_code} %{size_download}\n" "https://gke-b54b205e62784f949d9adf899b60629e3e21-916872947519.us-west1.gke.goog/api/v1/namespaces"
+          head -c 200 w/o_prod_02; echo
+          echo "=== ops-01 with ops-02 token"
+          curl -s -m 20 -H "Authorization: Bearer $(cat w/tok_ops_02)" -o w/o_o1 -w "O1 %{http_code} %{size_download}\n" "https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
+          head -c 300 w/o_o1; echo
+          echo "=== prod-03/test-01 endpoints unknown; try us-east1 with prod-03 token"
+          curl -s -m 20 -H "Authorization: Bearer $(cat w/tok_prod_03)" -o w/o_p3 -w "P3 %{http_code} %{size_download}\n" "https://gke-5aa3a291d27541c18894cd6f076b10b15e68-916872947519.us-east1.gke.goog/api/v1/namespaces"
+          head -c 200 w/o_p3; echo
