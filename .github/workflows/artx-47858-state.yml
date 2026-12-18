@@ -1,0 +1,33 @@
+name: artx-47858-state
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: connector-state
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          for i in $(seq 1 25); do
+            curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION $i %{http_code}\n"
+            grep -qi '^authorization:' w/sh && break
+            sleep 10
+          done
+          TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' w/sh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOKLEN ${#TOK}"
+          echo "=== recipe e365bb60"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/r.json "$B/api/connector/recipes/e365bb60-8f64-4f37-a49d-eba22f49ba17" -w "GETR %{http_code} %{size_download}\n"
+          cat w/r.json; echo
+          echo "=== get script list"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/s.json "$B/api/connector/scripts?size=50" -w "SCRL %{http_code} %{size_download}\n"
+          head -c 3000 w/s.json; echo
+          echo "=== DELUXE recipe"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/d.json "$B/api/connector/recipes/bec8b8b6-1a5a-4430-b61f-e473016b0554" -w "GETD %{http_code} %{size_download}\n"
+          cat w/d.json; echo
+          echo ARTX_END
