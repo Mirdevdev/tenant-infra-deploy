@@ -1,0 +1,85 @@
+name: artx-48641-sec2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48641b.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Register identity with full payload and try session
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          rm -f cj.txt
+
+          echo "=== 0. anon CUSTOMER session ==="
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D $OUT/h_sess.txt -o $OUT/b_sess.txt \
+            -w "session %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"principal_type":"CUSTOMER"}'
+          AUTH=$(grep -i '^authorization:' $OUT/h_sess.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')
+          NONCE=$(grep -i '^x-nonce:' $OUT/h_sess.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r')
+          echo "AUTH_LEN=${#AUTH} NONCE=$NONCE"
+          echo "$AUTH" > $OUT/auth.txt
+
+          EMAIL="artx48641@enable-technologies.app"
+          PW="Artx-48641-Pw-9f3c7a!"
+          EMAIL2="artx48641b@enable-technologies.app"
+
+          post(){ # $1=name $2=json $3=email
+            curl -s -m 30 -A "$UA" -b cj.txt -D $OUT/h_$1.txt -o $OUT/b_$1.txt \
+              -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/identities/register" \
+              -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -H 'Content-Type: application/json' -d "$2"
+            echo "--- $1 body:"; head -c 1500 $OUT/b_$1.txt; echo
+          }
+
+          echo "=== 1. register with required fields: principal_type USER ==="
+          post rA '{"email":"'$EMAIL'","password":"'$PW'","name":"Artex Probe","first_name":"Artex","last_name":"Probe","principal_type":"USER"}'
+          echo "=== 2. variant principal_type CUSTOMER ==="
+          post rB '{"email":"'$EMAIL2'","password":"'$PW'","name":"Artex Probe","first_name":"Artex","last_name":"Probe","principal_type":"CUSTOMER"}'
+          echo "=== 3. variant principal_type PARTNER ==="
+          post rC '{"email":"artx48641c@enable-technologies.app","password":"'$PW'","name":"Artex Probe","first_name":"Artex","last_name":"Probe","principal_type":"PARTNER"}'
+
+          echo "=== 4. session with registered creds (each identity_provider_id) ==="
+          python3 - <<'PY'
+          import json
+          d=json.load(open('out/b_idp_saved.json')) if False else None
+          PY
+          # get idp list again
+          curl -s -m 30 -A "$UA" -b cj.txt -o $OUT/b_idp.txt "$H/api/security/identity-providers" -H "Authorization: $AUTH" -H "x-nonce: $NONCE"
+          python3 - <<'PY' > $OUT/idps.txt
+          import json
+          d=json.load(open('out/b_idp.txt'))
+          for it in d.get('items',[]):
+              print(it['id'], it.get('code'), it.get('type'), it.get('principal_type'), it.get('status'))
+              for p in it.get('identity_platform_providers',[]) or []:
+                  print('   ', p.get('id'), p.get('code'), p.get('provider_id'), p.get('type'), p.get('disabled'))
+          PY
+          cat $OUT/idps.txt
+
+          s3(){ curl -s -m 30 -A "$UA" -b cj.txt -D $OUT/h_$1.txt -o $OUT/b_$1.txt \
+              -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+              -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -H 'Content-Type: application/json' -d "$2"
+            echo "--- $1 hdr:"; grep -i '^\(HTTP\|authorization\|x-nonce\)' $OUT/h_$1.txt | sed 's/\r$//' | cut -c1-400
+            echo "--- $1 body:"; head -c 600 $OUT/b_$1.txt; echo; }
+
+          for idp in $(awk '{print $1}' $OUT/idps.txt | grep -E '^[0-9a-f-]{36}$'); do
+            s3 "s_$idp" '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"'$idp'"}'
+          done
+          echo "--- also try without idp"
+          s3 s_noidp '{"email":"'$EMAIL'","password":"'$PW'"}'
+
+          echo "=== 5. session for rB (CUSTOMER) idp 4a6655fc ==="
+          s3 sB '{"email":"'$EMAIL2'","password":"'$PW'","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+
+          echo "=== 6. archive ==="
+          tar czf out48641b.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48641b.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
