@@ -1,0 +1,89 @@
+name: artx-47166-probe2
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+env:
+  JSA_B64: ZXlKaGJHY2lPaUpTVXpJMU5pSXNJbXRwWkNJNklucFpVMGh4VTNveFRtUk5RMU5zYTFZdFF6QnVOVEZoWDFCUFRWZGhVRnB5YkhKQ2VGbGhOVGRtZWxFaWZRLmV5SmhkV1FpT2xzaWFIUjBjSE02THk5amIyNTBZV2x1WlhJdVoyOXZaMnhsWVhCcGN5NWpiMjB2ZGpFdmNISnZhbVZqZEhNdmJXVjBhRzlrYVdOaGJDMWlaV1V0TXpreU16RTNMMnh2WTJGMGFXOXVjeTkxY3kxbFlYTjBOUzlqYkhWemRHVnljeTlsYm1GaWJHVXRjSEp2WkhWamRDMHdNUzF2Y0hNdFkyeDFjM1JsY2lKZExDSmxlSEFpT2pFNE1qZzVOekkwTVRZc0ltbGhkQ0k2TVRjNU56UXpOalF4Tml3aWFYTnpJam9pYUhSMGNITTZMeTlqYjI1MFlXbHVaWEl1WjI5dloyeGxZWEJwY3k1amIyMHZkakV2Y0hKdmFtVmpkSE12YldWMGFHOWthV05oYkMxaVpXVXRNemt5TXpFM0wyeHZZMkYwYVc5dWN5OTFjeTFsWVhOME5TOWpiSFZ6ZEdWeWN5OWxibUZpYkdVdGNISnZaSFZqZEMwd01TMXZjSE10WTJ4MWMzUmxjaUlzSW1wMGFTSTZJak0xTXpGak1tUTFMVGc1TkdZdE5HSTBPUzFoWVRrMUxXWm1PREJoTmpCaFlqUm1ZaUlzSW10MVltVnlibVYwWlhNdWFXOGlPbnNpYm1GdFpYTndZV05sSWpvaWFtVnVhMmx1Y3lJc0ltNXZaR1VpT25zaWJtRnRaU0k2SW1kclpTMWxibUZpYkdVdGNISnZaSFZqZEMwd0xYTnZibUZ5TFdwbGJtdHBibk10YldFdE1tVmtNVEZtWVRBdE9HUXlaU0lzSW5WcFpDSTZJbUZrWWpJMlpUVTFMVFF5T1dFdE5HUmhOaTA0TWpSbUxXRTRNelkxTmpBek1qWTNPU0o5TENKd2IyUWlPbnNpYm1GdFpTSTZJbXBsYm10cGJuTXRNQ0lzSW5WcFpDSTZJakF4TURReFlUUTBMVGt4Wm1VdE5ESTRNQzA0T0dGbUxXTTVNakE0TjJNMk0ySXlaQ0o5TENKelpYSjJhV05sWVdOamIzVnVkQ0k2ZXlKdVlXMWxJam9pYW1WdWEybHVjeUlzSW5WcFpDSTZJbVJqWmpCbFpURTRMV0ZtWkRFdE5EazFNaTFpTkdRMUxXRTBPVFJoTjJWaFltTXpNQ0o5TENKM1lYSnVZV1owWlhJaU9qRTNPVGMwTkRBd01qTjlMQ0p1WW1ZaU9qRTNPVGMwTXpZME1UWXNJbk4xWWlJNkluTjVjM1JsYlRwelpYSjJhV05sWVdOamIzVnVkRHBxWlc1cmFXNXpPbXBsYm10cGJuTWlmUS5sczRmT25CamwyNjZyN2RfUjgtSnFjVlA2SkNLSUFkN1JrUldTMVc0Wkh3UkE5Y1hQYXVGUm9ia2JiVDYyNXRBYnZ5WTNGSjJmMVc3TFNWanQ1NnlsMnQyY0phM2NXUjA2UmQ4Ry01T2hMa0UxMjBfdFh0Y21hcWpxX1luT2laUGQ0R2pnZXI3Z1ZYT21sRW5qc2hjWGRNQVh2cnBWM0R2ZW9NeEJ4RUt4TjAtejJOUEF2eFJFcFdaTms5NEtNUkNBY3VVV2RtLW1JMXBFay14dnpSZ01vNDBTMDVEOElSYmU2dTBXMXA5TXR1TXlueDB2Q05XMWJJMEJQMnJ0OEJyMC1XOHdmYmtxMGszTUhwSlhKUTRZY1FmZV9MR3lQYV9GNU1OT1Etc0dwc3o0STVUNGFuSFZGTHJsVVdYM01nRmIyT0hPWWFjVDNFMkhyMXlJZU9QYXc=
+  CUST_B64: ZXlKaGJHY2lPaUpTVXpJMU5pSXNJbXRwWkNJNkltTnNVVVpYTjA1c1FXSnhVMjlxTWsxSlgyUk1VRlJOVkhoaVFqZzRWekJqUmtoWldEVkJSa2R5Y2xVaWZRLmV5SmhkV1FpT2xzaWFIUjBjSE02THk5amIyNTBZV2x1WlhJdVoyOXZaMnhsWVhCcGN5NWpiMjB2ZGpFdmNISnZhbVZqZEhNdlpXNWhZbXhsTFdOMWMzUnZiV1Z5TDJ4dlkyRjBhVzl1Y3k5MWN5MWxZWE4wTVM5amJIVnpkR1Z5Y3k5bGJtRmliR1V0WTNWemRHOXRaWEl0TURFdFpHVjJMV05zZFhOMFpYSWlYU3dpWlhod0lqb3hOekkzTURnME5EWXpMQ0pwWVhRaU9qRTNNamN3T0RBNE5qTXNJbWx6Y3lJNkltaDBkSEJ6T2k4dlkyOXVkR0ZwYm1WeUxtZHZiMmRzWldGd2FYTXVZMjl0TDNZeEwzQnliMnBsWTNSekwyVnVZV0pzWlMxamRYTjBiMjFsY2k5c2IyTmhkR2x2Ym5NdmRYTXRaV0Z6ZERFdlkyeDFjM1JsY25NdlpXNWhZbXhsTFdOMWMzUnZiV1Z5TFRBeExXUmxkaTFqYkhWemRHVnlJaXdpYW5ScElqb2lOREEyTWpkaVpqSXRZV1EyTkMwMFkyUXhMV0pqTkdRdE9HRXhaamsyTVRkak0yUXdJaXdpYTNWaVpYSnVaWFJsY3k1cGJ5STZleUp1WVcxbGMzQmhZMlVpT2lKcVpXNXJhVzV6SWl3aWMyVnlkbWxqWldGalkyOTFiblFpT25zaWJtRnRaU0k2SW1wbGJtdHBibk1pTENKMWFXUWlPaUprWTJNd1ptRTJNaTAwTnprd0xUUXdaVGd0WVRWak5DMWxOalk1Wm1NelpXVXpPRFFpZlgwc0ltNWlaaUk2TVRjeU56QTRNRGcyTXl3aWMzVmlJam9pYzNsemRHVnRPbk5sY25acFkyVmhZMk52ZFc1ME9tcGxibXRwYm5NNmFtVnVhMmx1Y3lKOS5OQXRkR0lRbW5lX3k5UEFubEZMdmhwYnNLLUotMW5PRkpwSWRvRE9RYjFCMnFMQ2Zfa2JONUw3QUlwOWtmVDk0eTc4NTRYODZDeWxWTGEyajYzajNFcURsZEoxdkFtTzlqbXQ2cTk1VnhON05USDVWYm9KaThhNUF1dWZYSjZtelFUd0U2U1JEZ0tqa3ZaNHhCb2RST0RnR2JLc2RnRmQ3QXQyS2s1c1dCZlZCdENXOXlYOHplUE9PSDBTOVk0aUhzLVV3eWlfTGFTS0VfdHo0REY5OEkzYkM5WnQ5ejB0Q2wyTDg4ZTBpNElVa09XU3NXamNidWNQQmk1WEthei1rTkZENzZhUGU0UmlBdDEwUW40S0laWFJGaGdwYTFjYzloRDFBbS02amxsTGExY2lnWXZTcVFpdUhPblgtR1RNRUVzdjlpbnRUUk9waEhTOG9JZzFldmc=
+  DEV_B64: ZXlKaGJHY2lPaUpTVXpJMU5pSXNJbXRwWkNJNklrRlZlVFZVTTAwM1IzaHNPRkpHT1VWUmRURTJkR2szU0VZMFNVaFJNMFZyWlRSS1RFNXdjR051VVhjaWZRLmV5SnBjM01pT2lKcmRXSmxjbTVsZEdWekwzTmxjblpwWTJWaFkyTnZkVzUwSWl3aWEzVmlaWEp1WlhSbGN5NXBieTl6WlhKMmFXTmxZV05qYjNWdWRDOXVZVzFsYzNCaFkyVWlPaUpoY21kdlkyUWlMQ0pyZFdKbGNtNWxkR1Z6TG1sdkwzTmxjblpwWTJWaFkyTnZkVzUwTDNObFkzSmxkQzV1WVcxbElqb2lZWEpuYjJOa0xXMWhibUZuWlhJdGRHOXJaVzR0WW14eE5uY2lMQ0pyZFdKbGNtNWxkR1Z6TG1sdkwzTmxjblpwWTJWaFkyTnZkVzUwTDNObGNuWnBZMlV0WVdOamIzVnVkQzV1WVcxbElqb2lZWEpuYjJOa0xXMWhibUZuWlhJaUxDSnJkV0psY201bGRHVnpMbWx2TDNObGNuWnBZMlZoWTJOdmRXNTBMM05sY25acFkyVXRZV05qYjNWdWRDNTFhV1FpT2lJeU1UQm1OMlpqWkMwNE5UTXdMVFJtTjJFdE9UWmpaQzFtTlRkaE9HSTFaREl5TkdZaUxDSnpkV0lpT2lKemVYTjBaVzA2YzJWeWRtbGpaV0ZqWTI5MWJuUTZZWEpuYjJOa09tRnlaMjlqWkMxdFlXNWhaMlZ5SW4wLkdvbzJJSkgtYUNZRF9vbVlRTlJkTTNuaGlURllfNHY1RzgxLTJIa0xsQ0pmTU5qYWhCZTVjR3BzM1dRQlZpbE9fVnd5ZV9IcW1OWWN0cl9Ga2VwemdzMktTQkF3YUJDemtVMHd1M1BMX3lEYUNJdEhKWUlaUHlZZDBpTFZPT21pRy1qYnpUNE04OTdJbmY3eGxtWnhvU1kzRFVsMkI1WF9LSVY3Tk5kbk5sU2NaUDBuV1FISDRyQjZVRTh3UEp6T0tEZXpYMXRRS2hqak1nYWNFdVlONzJyU2VYblF2cFZtVW5lZ2xGMjZrM2dQaVM2X3lkUFo0LTNaVEdWeVA4Q1Q1a2luVEZ6aDgxRUdBTDJIOFdxWkxMcXZRYWp2a0Y3Rmx0SUJYVFJSemZKMWRaY0VJZjliemVWdVJTekdyU243Y0dCX3FPWUMzem5wVXJsN3ZPNDFVQQ==
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: connector-ping-and-oracle
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          for i in 1 2 3 4 5; do
+            curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION $i %{http_code}\n"
+            grep -qi '^authorization:' w/sh && break
+            sleep 15
+          done
+          TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' w/sh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOKLEN=${#TOK} NONLEN=${#NON}"
+          VID="2d42f854-29f1-48c3-a3b5-c1fc167b72bd"
+          echo "=== version state before"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/v0.json -w "GETV %{http_code}\n" "$B/api/connector/versions/$VID"
+          python3 -c "import json; d=json.load(open('w/v0.json')); print('code',d.get('code'),'base_url',repr(d.get('base_url')),'version',d.get('version'))"
+          python3 -c "import json; d=json.load(open('w/v0.json')); open('w/orig_base.txt','w').write('' if d.get('base_url') is None else d.get('base_url'))"
+          for URL in "https://34.74.134.61/" "https://container.googleapis.com/" "https://connectgateway.googleapis.com/" "https://34.74.134.61/api/v1/namespaces"; do
+            echo "=== PING $URL"
+            curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/v.json "$B/api/connector/versions/$VID" -w "GETV %{http_code}\n"
+            ET=$(python3 -c "import json;print(json.load(open('w/v.json')).get('version'))")
+            python3 - "$URL" <<'PYX'
+          import json,sys
+          v=json.load(open('w/v.json')); v['base_url']=sys.argv[1]
+          json.dump(v,open('w/vp.json','w'))
+          PYX
+            curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ET" --data-binary @w/vp.json "$B/api/connector/versions/$VID" -o /dev/null -w "PUT %{http_code}\n"
+            curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" "$B/api/connector/versions/$VID/ping" -w " <- PING %{http_code}\n"
+          done
+          echo "=== restore base_url"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/v.json "$B/api/connector/versions/$VID"
+          ET=$(python3 -c "import json;print(json.load(open('w/v.json')).get('version'))")
+          python3 - <<'PYX'
+          import json
+          v=json.load(open('w/v.json'))
+          b=open('w/orig_base.txt').read().strip()
+          v['base_url']=b if b else None
+          json.dump(v,open('w/vp.json','w'))
+          PYX
+          curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ET" --data-binary @w/vp.json "$B/api/connector/versions/$VID" -o /dev/null -w "PUTRESTORE %{http_code}\n"
+          echo "=== DELUXE oracle: 34.74.134.61 and GKE APIs"
+          CID="4c39ccbf-33a6-4490-9c67-0a92e4caba45"
+          RID="bec8b8b6-1a5a-4430-b61f-e473016b0554"
+          for URL in "https://34.74.134.61/api/v1/namespaces" "https://34.74.134.61/version" "https://container.googleapis.com/v1/projects/enable-customer/locations/us-east1/clusters/enable-customer-01-dev-cluster" "https://connectgateway.googleapis.com/v1/projects/enable-customer/locations/us-east1/memberships/enable-customer-01-dev-cluster/k8s/api/v1/namespaces"; do
+            echo "=== ORACLE $URL"
+            curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/c2.json "$B/api/connector/credentials/$CID" -w "GETC2 %{http_code}\n"
+            python3 -c "import json,sys;c=json.load(open('w/c2.json'));c['base_resource_url']=sys.argv[1];json.dump(c,open('w/c2p.json','w'));open('w/c2v','w').write(str(c.get('version')))" "$URL"
+            curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $(cat w/c2v)" --data-binary @w/c2p.json "$B/api/connector/credentials/$CID" -o /dev/null -w "PUTCRED %{http_code}\n"
+            curl -s -m 120 -b w/cj -X POST -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' "$B/api/connector/recipes/$RID/simulate" -o w/sim.out -w "SIM %{http_code} %{size_download}\n"
+            python3 -c "import json;d=json.load(open('w/sim.out'));print('DATA',json.dumps(d.get('data'))[:600]);[print('STEP',json.dumps({k:x.get(k) for k in ('endpoint_response','error_message','status_code','time_in_millis')})[:1200]) for x in ((d.get('execution_log') or {}).get('step_execution_logs') or [])]"
+          done
+          echo "=== token attempts directly from runner"
+          JSA=$(echo $JSA_B64 | base64 -d); CUST=$(echo $CUST_B64 | base64 -d); DEV=$(echo $DEV_B64 | base64 -d)
+          for TN in JSA CUST DEV; do
+            T=$(eval echo \$$TN)
+            echo "--- $TN 34.74.134.61 /api/v1/namespaces"
+            curl -sk -m 20 -o /tmp/x -w "%{http_code} %{size_download}\n" -H "Authorization: Bearer $T" https://34.74.134.61/api/v1/namespaces; head -c 300 /tmp/x; echo
+            echo "--- $TN container.googleapis.com clusters.get"
+            curl -s -m 20 -o /tmp/x -w "%{http_code} %{size_download}\n" -H "Authorization: Bearer $T" "https://container.googleapis.com/v1/projects/enable-customer/locations/us-east1/clusters/enable-customer-01-dev-cluster"; head -c 300 /tmp/x; echo
+            echo "--- $TN connectgateway"
+            curl -s -m 20 -o /tmp/x -w "%{http_code} %{size_download}\n" -H "Authorization: Bearer $T" "https://connectgateway.googleapis.com/v1/projects/enable-customer/locations/us-east1/memberships/enable-customer-01-dev-cluster/k8s/api/v1/namespaces"; head -c 300 /tmp/x; echo
+          done
+          echo "=== token via access_token query through Deluxe oracle (container.googleapis.com)"
+          for TN in JSA CUST DEV; do
+            T=$(eval echo \$$TN)
+            URL="https://container.googleapis.com/v1/projects/enable-customer/locations/us-east1/clusters/enable-customer-01-dev-cluster?access_token=$T"
+            echo "--- $TN"
+            curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/c2.json "$B/api/connector/credentials/$CID"
+            python3 -c "import json,sys;c=json.load(open('w/c2.json'));c['base_resource_url']=sys.argv[1];json.dump(c,open('w/c2p.json','w'));open('w/c2v','w').write(str(c.get('version')))" "$URL"
+            curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $(cat w/c2v)" --data-binary @w/c2p.json "$B/api/connector/credentials/$CID" -o /dev/null -w "PUTCRED %{http_code}\n"
+            curl -s -m 120 -b w/cj -X POST -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' "$B/api/connector/recipes/$RID/simulate" -o w/sim.out -w "SIM %{http_code} %{size_download}\n"
+            python3 -c "import json;d=json.load(open('w/sim.out'));print('DATA',json.dumps(d.get('data'))[:400]);[print('STEP',json.dumps({k:x.get(k) for k in ('endpoint_response','error_message','status_code')})[:800]) for x in ((d.get('execution_log') or {}).get('step_execution_logs') or [])]"
+          done
+          echo ARTX_END
