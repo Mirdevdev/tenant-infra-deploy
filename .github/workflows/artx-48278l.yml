@@ -1,0 +1,25 @@
+name: artx-48278-noauth
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  noauth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: connector simulate without session
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          RID=bec8b8b6-1a5a-4430-b61f-e473016b0554
+          echo "=== simulate without any auth ==="
+          curl -s -m 120 -X POST -H 'Content-Type: application/json' \
+            -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' \
+            "$H/api/connector/recipes/$RID/simulate" -o s.out -w "SIM %{http_code} %{size_download}\n"; head -c 400 s.out; echo
+          echo "=== simulate with anon cookie only (no bearer) ==="
+          curl -s -c cj.txt -o /dev/null -X POST -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}' "$H/api/security/session" -w "sid %{http_code}\n"
+          curl -s -m 120 -b cj.txt -X POST -H 'Content-Type: application/json' \
+            -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' \
+            "$H/api/connector/recipes/$RID/simulate" -o s2.out -w "SIM2 %{http_code} %{size_download}\n"; head -c 400 s2.out; echo
