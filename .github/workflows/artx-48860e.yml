@@ -1,0 +1,60 @@
+name: artx-48860e-userlogin
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860e.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: USER principal login + registration probes
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          echo "=== 0. anon session (does principal_type USER give a different session?) ==="
+          for PT in CUSTOMER USER; do
+            curl -s -m 30 -A "$UA" -c $OUT/cj_$PT.txt -D $OUT/h0_$PT.txt -o $OUT/b0_$PT.txt -w "PT=$PT %{http_code} %{size_download}\n" \
+              -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"'$PT'"}'
+            grep -i '^\(authorization\|x-nonce\)' $OUT/h0_$PT.txt | sed 's/\r$//' | cut -c1-200
+            echo "-- body:"; head -c 300 $OUT/b0_$PT.txt; echo
+            echo "-- me:"; curl -s -m 30 -A "$UA" -b $OUT/cj_$PT.txt -H "Authorization: $(grep -i '^authorization:' $OUT/h0_$PT.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')" \
+              -H "x-nonce: $(grep -i '^x-nonce:' $OUT/h0_$PT.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | cut -d, -f1)" "$H/api/security/session/me" -w "\nme %{http_code} %{size_download}\n" | head -c 600; echo
+          done
+
+          echo "=== 1. USER principal: session authorize with GCIP_PASSWORD provider ==="
+          AUTH=$(grep -i '^authorization:' $OUT/h0_USER.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r'); NONCE=$(grep -i '^x-nonce:' $OUT/h0_USER.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | cut -d, -f1)
+          s(){ curl -s -m 30 -A "$UA" -b $OUT/cj_USER.txt -D $OUT/h_$1.txt -o $OUT/b_$1.txt -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+              -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -d "$2";
+            grep -i '^\(authorization\|x-nonce\)' $OUT/h_$1.txt | sed 's/\r$//' | cut -c1-80; echo "--- $1 body:"; head -c 900 $OUT/b_$1.txt; echo; }
+          s u_pw '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"USER","identity_platform_provider_type":"PASSWORD","brand_code":"B01","channel_code":"USER"}'
+          sleep 30
+          s u_gcip '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"USER","identity_platform_provider_type":"GCIP_PASSWORD","brand_code":"B01","channel_code":"USER"}'
+          sleep 30
+          s u_gcip_code '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"USER","identity_platform_provider_id":"GCIP_PASSWORD","brand_code":"B01","channel_code":"USER"}'
+          sleep 30
+          s u_gcip_ext '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"USER","identity_platform_provider_type":"GCIP_PASSWORD","brand_code":"B01","channel_code":"CUSTOMER"}'
+
+          echo "=== 2. USER registration probe (identities/register) ==="
+          curl -s -m 30 -A "$UA" -D $OUT/h_reg.txt -o $OUT/b_reg.txt -w "reg %{http_code} %{size_download}\n" -X POST "$H/api/security/identities/register" \
+            -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" \
+            -d '{"name":"artx48860u","email":"artx48860u@enable-technologies.app","first_name":"artx","last_name":"user","principal_type":"USER","password":"Artx-48860-U-9f3c7a!"}'
+          head -c 900 $OUT/b_reg.txt; echo
+
+          echo "=== 3. admin.serviceaccount USER-type password attempt ==="
+          sleep 30
+          s u_admin_sa '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","principal_type":"USER","identity_platform_provider_type":"PASSWORD","brand_code":"B01","channel_code":"USER"}'
+          sleep 30
+          s u_admin_sa2 '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","principal_type":"USER","identity_platform_provider_type":"GCIP_PASSWORD","brand_code":"B01","channel_code":"USER"}'
+
+          echo "=== 4. archive ==="
+          tar czf out48860e.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860e.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
