@@ -39,16 +39,16 @@ jobs:
             -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' \
             "$H/api/connector/recipes/$RID/simulate" -o sim3.out -w "SIM %{http_code} %{size_download}\n"
           python3 - <<'PY'
-import json
-try:
-  o=json.load(open('sim3.out'))
-  lg=o.get('execution_log') or {}
-  print('resource_url', lg.get('resource_url'))
-  print('status', o.get('status'), str(o.get('message'))[:200])
-  print('data', json.dumps(o.get('data'))[:800])
-  for st in (lg.get('step_execution_logs') or []):
-    print('STEP', st.get('status'), str(st.get('error_message'))[:500], 'resp', str(st.get('endpoint_response'))[:1500], 'code', st.get('status_code'))
-except Exception as e: print('parse err',e); print(open('sim3.out').read()[:2000])
-PY
+          import json
+          try:
+            o=json.load(open('sim3.out'))
+            lg=o.get('execution_log') or {}
+            print('resource_url', lg.get('resource_url'))
+            print('status', o.get('status'), str(o.get('message'))[:200])
+            print('data', json.dumps(o.get('data'))[:800])
+            for st in (lg.get('step_execution_logs') or []):
+              print('STEP', st.get('status'), str(st.get('error_message'))[:500], 'resp', str(st.get('endpoint_response'))[:1500], 'code', st.get('status_code'))
+          except Exception as e: print('parse err',e); print(open('sim3.out').read()[:2000])
+          PY
           tar czf oracle3_48278.tgz hs.txt p1.out sim3.out 2>/dev/null
           echo "ARCHIVE_B64_START"; base64 -w0 oracle3_48278.tgz; echo; echo "ARCHIVE_B64_END"
