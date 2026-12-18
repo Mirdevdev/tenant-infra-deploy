@@ -1,0 +1,34 @@
+name: artx-48139-sess1
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: sess-and-gkedns
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          echo "=== SESSION RETRY enable-ops-main01 x6"
+          for i in 1 2 3 4 5 6; do
+            curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION $i %{http_code}\n"
+            TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            if [ -n "$TOK" ]; then echo "GOTTOK ${#TOK}"; break; fi
+            head -c 300 w/sb; echo
+            sleep 5
+          done
+          echo "=== gke dns endpoint plain GET from GHA runner"
+          for H in gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog gke-5aa3a291d27541c18894cd6f076b10b15e68-916872947519.us-east1.gke.goog gke-083a9ec8e21346a38a0e607d08d76c83088d-916872947519.us-west2.gke.goog gke-90c9721069494beb9ad3f6c1979191e3ca7d-916872947519.us-west1.gke.goog gke-b54b205e62784f949d9adf899b60629e3e21-916872947519.us-west1.gke.goog; do
+            echo "--- $H"
+            curl -s -m 20 -D w/h -o w/b -w "GET %{http_code} %{size_download} %{remote_ip}\n" "https://$H/api/v1/namespaces"
+            echo "HDR:"; tr -d '\r' < w/h | head -12
+            echo "BODY:"; head -c 300 w/b; echo
+            echo "--- connectgateway style (Host $H)"
+            curl -s -m 20 -D w/h2 -o w/b2 -w "CGW %{http_code} %{size_download}\n" "https://connectgateway.googleapis.com/v1/projects/916872947519/locations/us-east5/kubernetes-api/api/v1/namespaces" 2>&1 | tail -2
+            head -c 200 w/b2; echo
+            break
+          done
