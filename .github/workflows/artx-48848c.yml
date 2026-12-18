@@ -1,0 +1,90 @@
+name: artx-48848c-fresh
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48848c.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Login then immediately use the Bearer
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+
+          # 1) login f8ecf933 variant -> get Bearer fresh, then use it IMMEDIATELY
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code} %{size_download} t=%{time_total}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          A=$(grep -i '^authorization:' $OUT/h_f8.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')
+          N=$(grep -i '^x-nonce:' $OUT/h_f8.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r')
+          echo "F8 bearer len=${#A} nonce=$N"
+          echo "$A" > $OUT/A_f8.txt; echo "$N" > $OUT/N_f8.txt
+
+          echo "--- immediate session/me (f8) ---"
+          curl -s -m 30 -A "$UA" -D $OUT/h_me.txt -o $OUT/b_me.txt \
+            -w "me %{http_code} %{size_download}\n" "$H/api/security/session/me" \
+            -H "Authorization: $A" -H "x-nonce: $N"
+          head -c 800 $OUT/b_me.txt; echo
+          echo "--- immediate users (f8) ---"
+          curl -s -m 30 -A "$UA" -D $OUT/h_users.txt -o $OUT/b_users.txt \
+            -w "users %{http_code} %{size_download}\n" "$H/api/security/users" \
+            -H "Authorization: $A" -H "x-nonce: $N"
+          head -c 500 $OUT/b_users.txt; echo
+          echo "--- immediate connector credentials (f8) ---"
+          curl -s -m 30 -A "$UA" -D $OUT/h_creds.txt -o $OUT/b_creds.txt \
+            -w "creds %{http_code} %{size_download}\n" "$H/api/connector/credentials" \
+            -H "Authorization: $A" -H "x-nonce: $N"
+          head -c 500 $OUT/b_creds.txt; echo
+
+          echo "--- retry same Bearer after 90s ---"
+          sleep 90
+          curl -s -m 30 -A "$UA" -o $OUT/b_me2.txt -w "me_after90 %{http_code} %{size_download}\n" \
+            "$H/api/security/session/me" -H "Authorization: $A" -H "x-nonce: $N"
+          head -c 400 $OUT/b_me2.txt; echo
+
+          echo "--- retry with cookie jar only (no Authorization) ---"
+          curl -s -m 30 -A "$UA" -o $OUT/b_me_cookie.txt -w "me_cookie %{http_code} %{size_download}\n" \
+            "$H/api/security/session/me" -H "Cookie: $(grep -i '^set-cookie:' $OUT/h_f8.txt | sed 's/^[Ss]et-[Cc]ookie: *//' | cut -d';' -f1 | tr -d '\r')"
+          head -c 400 $OUT/b_me_cookie.txt; echo
+
+          echo "--- 2) login pt_customer variant then immediate me ---"
+          curl -s -m 60 -A "$UA" -D $OUT/h_pt.txt -o $OUT/b_pt.txt \
+            -w "login_pt %{http_code} %{size_download} t=%{time_total}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"CUSTOMER"}'
+          A2=$(grep -i '^authorization:' $OUT/h_pt.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')
+          N2=$(grep -i '^x-nonce:' $OUT/h_pt.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r')
+          echo "PT bearer len=${#A2} nonce=$N2"
+          echo "$A2" > $OUT/A_pt.txt; echo "$N2" > $OUT/N_pt.txt
+          curl -s -m 30 -A "$UA" -D $OUT/h_me_pt.txt -o $OUT/b_me_pt.txt \
+            -w "me_pt %{http_code} %{size_download}\n" "$H/api/security/session/me" \
+            -H "Authorization: $A2" -H "x-nonce: $N2"
+          head -c 800 $OUT/b_me_pt.txt; echo
+          curl -s -m 30 -A "$UA" -o $OUT/b_users_pt.txt -w "users_pt %{http_code} %{size_download}\n" \
+            "$H/api/security/users" -H "Authorization: $A2" -H "x-nonce: $N2"
+          head -c 500 $OUT/b_users_pt.txt; echo
+
+          echo "--- 3) also: anon session control + immediate me ---"
+          curl -s -m 60 -A "$UA" -D $OUT/h_anon.txt -o $OUT/b_anon.txt \
+            -w "login_anon %{http_code} %{size_download}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"CUSTOMER"}'
+          A3=$(grep -i '^authorization:' $OUT/h_anon.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')
+          N3=$(grep -i '^x-nonce:' $OUT/h_anon.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r')
+          curl -s -m 30 -A "$UA" -o $OUT/b_me_anon.txt -w "me_anon %{http_code} %{size_download}\n" \
+            "$H/api/security/session/me" -H "Authorization: $A3" -H "x-nonce: $N3"
+          head -c 400 $OUT/b_me_anon.txt; echo
+
+          echo "=== archive ==="
+          tar czf out48848c.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48848c.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
