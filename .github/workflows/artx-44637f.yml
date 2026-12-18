@@ -1,0 +1,17 @@
+name: artx-44637f-argoserver
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: probe
+        shell: bash
+        run: |
+          set +e
+          for u in http://34.118.238.26/api/v1/version https://34.118.238.26/api/v1/version http://34.118.238.26:8080/api/v1/version; do echo -n "$u -> "; curl -s -m 8 -o /tmp/x -w '%{http_code} %{size_download}\n' "$u"; head -c 200 /tmp/x; echo; done
+          echo -n "tcp80: "; timeout 5 bash -c "echo > /dev/tcp/34.118.238.26/80" && echo open || echo closed
+          echo -n "dns: "; getent hosts argo-cd-argocd-server.argo-cd.svc.cluster.local || echo nodns
+          echo done
