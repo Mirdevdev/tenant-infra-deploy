@@ -25,7 +25,7 @@ jobs:
           RID="bec8b8b6-1a5a-4430-b61f-e473016b0554"
           TARGET="https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
           cat > put.json <<JSON
-          {"id":"4c39ccbf-33a6-4490-9c67-0a92e4caba45","name":"Deluxe Merchant Services Credentials","active":true,"status":"ACTIVE","version":2,"code":"DELUXE_MERCHANT_SERVICES_AUTHENTICATION_CREDENTIALS","base_resource_url":"$TARGET","content_type":"application/json","allow_additional_parameter":false,"generate_authorization_header":false,"has_certificate_exchange":false,"credential":{"api_key":"deluxe_merchant_services_authentication_credentials_api_key"},"grant_type":"CLIENT_CREDENTIALS","provider_type":"OTHER","parameters":[],"protocol":"OAUTH","connector_version_id":"3f89481d-58be-4669-8099-0cbed3414fa2","capture_additional_credentials":false,"managed":true}
+                    {"id":"4c39ccbf-33a6-4490-9c67-0a92e4caba45","name":"Deluxe Merchant Services Credentials","active":true,"status":"ACTIVE","version":2,"code":"DELUXE_MERCHANT_SERVICES_AUTHENTICATION_CREDENTIALS","base_resource_url":"$TARGET","content_type":"application/json","allow_additional_parameter":false,"generate_authorization_header":false,"has_certificate_exchange":false,"credential":{"api_key":"deluxe_merchant_services_authentication_credentials_api_key"},"grant_type":"CLIENT_CREDENTIALS","provider_type":"OTHER","parameters":[],"protocol":"OAUTH","connector_version_id":"3f89481d-58be-4669-8099-0cbed3414fa2","capture_additional_credentials":false,"managed":true}
           JSON
           echo "=== A. PUT with X-Etag 2 (existing version) ==="
           curl -s -m 60 -A "$UA" -c $CJ -b $CJ -X PUT -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" \
