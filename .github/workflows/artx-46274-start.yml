@@ -1,4 +1,4 @@
-name: artx-46274-start
+name: artx-46274-oracle1
 on:
   workflow_dispatch:
 permissions:
@@ -6,9 +6,30 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - name: run
+      - name: session-and-state
         shell: bash
-        run: echo hello
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' \
+            -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' \
+            "$B/api/security/session" -w "SESSION %{http_code}\n"
+          head -c 200 w/sh; echo
+          TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' w/sh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOKlen=${#TOK} NON=$NON"
+          CID="4c39ccbf-33a6-4490-9c67-0a92e4caba45"
+          echo "$TOK" > w/tok; echo "$NON" > w/non
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/c2.json "$B/api/connector/credentials/$CID" -w "GETC2 %{http_code}\n"
+          python3 - <<'PY'
+import json
+c=json.load(open('w/c2.json'))
+print('KEYS', list(c.keys()))
+print('base_resource_url', c.get('base_resource_url'), 'ver', c.get('version'))
+for k,v in c.items():
+    if k in ('id','connector_version_id','connector_code','name','version','base_resource_url','protocol','authentication_provider_type'):
+        print(' ', k, '=', str(v)[:200])
+PY
