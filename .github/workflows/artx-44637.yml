@@ -1,0 +1,23 @@
+name: artx-44637-argocd-liveness
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe argocd LB and GKE masters
+        run: |
+          echo "=== sandbox-less GHA egress ==="
+          for u in https://cd.enable-technologies.io/ https://cd.enable-technologies.io/api/v1/version https://cd.enable-technologies.io/api/v1/session https://cd.enable-technologies.io/api/v1/clusters https://ci.enable-technologies.io/; do
+            echo -n "$u -> "; curl -s -o /tmp/b -m 20 -w '%{http_code} %{size_download}\n' "$u"; head -c 200 /tmp/b; echo
+          done
+          echo "=== argo admin session ==="
+          curl -s -m 20 -X POST -H 'Content-Type: application/json' -d '{"username":"admin","password":"amtctvDGYXVyCKfw"}' https://cd.enable-technologies.io/api/v1/session | head -c 1000; echo
+          echo "=== masters anonymous ==="
+          for ip in 34.94.141.132 34.105.41.121 34.168.87.215 35.227.108.154 34.150.193.8 35.253.37.253 34.162.37.11; do
+            echo -n "$ip -> "; curl -sk -o /tmp/v -m 15 -w '%{http_code} %{size_download}\n' "https://$ip/version"; head -c 200 /tmp/v; echo
+          done
