@@ -14,18 +14,11 @@ jobs:
           B="https://enable-ops-main01.enable-technologies.app"
           mkdir -p w
           curl -s -m 20 -D w/h -c w/cj -o w/tok "$B/api/security/session/token" -w "TOK %{http_code} %{size_download}\n"
-          cat w/tok | head -c 1600; echo
+          head -c 1600 w/tok; echo
           echo "--- me with cookie only"
           curl -s -m 20 -b w/cj -D w/h2 -o w/me -w "ME %{http_code} %{size_download}\n" "$B/api/security/session/me"
           head -c 400 w/me; echo
           grep -i '^authorization' w/h2 | cut -c1-100
-          echo "--- me with cookie + bearer from token page data?"
-          python3 -c "
-import re,json
-s=open('w/tok').read()
-m=re.search(r'const data = (\{.*?\});', s, re.S)
-print(m.group(1)[:800] if m else 'no data')
-"
-          echo "--- POST session/token?"
+          echo "--- POST session/token"
           curl -s -m 20 -b w/cj -X POST -H 'Content-Type: application/json' -d '{}' -o w/tp -w "POSTTOK %{http_code} %{size_download}\n" "$B/api/security/session/token"
           head -c 300 w/tp; echo
