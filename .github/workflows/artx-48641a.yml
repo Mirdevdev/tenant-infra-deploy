@@ -1,0 +1,102 @@
+name: artx-48641-sec
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48641a.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Probe app-level security routes on enable-ops-main01
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          rm -f cj.txt
+
+          echo "=== 0. anon CUSTOMER session ==="
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D $OUT/h_sess.txt -o $OUT/b_sess.txt \
+            -w "session %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"principal_type":"CUSTOMER"}'
+          grep -i '^\(authorization\|x-nonce\|set-cookie\):' $OUT/h_sess.txt | sed 's/\r$//' | tee $OUT/authhdr.txt
+          AUTH=$(grep -i '^authorization:' $OUT/h_sess.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r')
+          NONCE=$(grep -i '^x-nonce:' $OUT/h_sess.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r')
+          echo "AUTH_LEN=${#AUTH} NONCE=$NONCE"
+          echo "$AUTH" > $OUT/auth.txt
+
+          echo "=== 1. session/me, identity-providers (baseline) ==="
+          curl -s -m 30 -A "$UA" -b cj.txt -D $OUT/h_me.txt -o $OUT/b_me.txt \
+            -w "me %{http_code} %{size_download}\n" "$H/api/security/session/me" \
+            -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -H 'Accept: application/json'
+          head -c 800 $OUT/b_me.txt; echo
+          curl -s -m 30 -A "$UA" -b cj.txt -D $OUT/h_idp.txt -o $OUT/b_idp.txt \
+            -w "idp %{http_code} %{size_download}\n" "$H/api/security/identity-providers" \
+            -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -H 'Accept: application/json'
+          head -c 1500 $OUT/b_idp.txt; echo
+
+          echo "=== 2. POST identity-providers probe: does provider id 4a6655fc belong to GCIP? ==="
+          python3 - <<'PY'
+          import json
+          d=json.load(open('out/b_idp.txt'))
+          print(type(d), (len(d) if isinstance(d,(list,dict)) else ''))
+          print(json.dumps(d)[:2000])
+          PY
+
+          echo "=== 3. identities/register probes (multiple shapes) ==="
+          EMAIL="artx48641@enable-technologies.app"
+          PW="Artx-48641-Pw-9f3c7a!"
+          post(){ # $1=name $2=json
+            curl -s -m 30 -A "$UA" -b cj.txt -D $OUT/h_$1.txt -o $OUT/b_$1.txt \
+              -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/identities/register" \
+              -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -H 'Content-Type: application/json' -d "$2"
+            echo "--- $1 hdr:"; head -20 $OUT/h_$1.txt | sed 's/\r$//'
+            echo "--- $1 body:"; head -c 1200 $OUT/b_$1.txt; echo
+          }
+          post reg1 '{"email":"'$EMAIL'","password":"'$PW'"}'
+          post reg2 '{"email":"'$EMAIL'","password":"'$PW'","first_name":"Artex","last_name":"Probe","name":"Artex Probe"}'
+          post reg3 '{"username":"'$EMAIL'","password":"'$PW'","email":"'$EMAIL'"}'
+          post reg4 '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"USER"}'
+          post reg5 '{"email":"'$EMAIL'","password":"'$PW'","role_id":"588c5397-eff4-4a1b-ae4b-87fe990dce4a"}'
+
+          echo "=== 4. session/initialize probes ==="
+          init(){ curl -s -m 30 -A "$UA" -b cj.txt -D $OUT/h_$1.txt -o $OUT/b_$1.txt \
+              -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/session/initialize" \
+              -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -H 'Content-Type: application/json' -d "$2";
+            echo "--- $1 hdr:"; head -20 $OUT/h_$1.txt | sed 's/\r$//';
+            echo "--- $1 body:"; head -c 1000 $OUT/b_$1.txt; echo; }
+          init ini1 '{"principal_type":"CUSTOMER"}'
+          init ini2 '{}'
+          init ini3 '{"email":"'$EMAIL'","password":"'$PW'"}'
+
+          echo "=== 5. session with new identity ==="
+          s2(){ curl -s -m 30 -A "$UA" -b cj.txt -D $OUT/h_$1.txt -o $OUT/b_$1.txt \
+              -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+              -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -H 'Content-Type: application/json' -d "$2";
+            echo "--- $1 hdr:"; grep -i '^\(HTTP\|authorization\|x-nonce\)' $OUT/h_$1.txt | sed 's/\r$//';
+            echo "--- $1 body:"; head -c 800 $OUT/b_$1.txt; echo; }
+          s2 s_idp1 '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          s2 s_idp2 '{"email":"'$EMAIL'","password":"'$PW'"}'
+
+          echo "=== 6. nonce route ==="
+          curl -s -m 30 -A "$UA" -b cj.txt -D $OUT/h_nonce.txt -o $OUT/b_nonce.txt \
+            -w "nonce %{http_code} %{size_download}\n" -X POST "$H/api/security/session/nonce" \
+            -H "Authorization: $AUTH" -H 'Content-Type: application/json' -d '{}'
+          head -20 $OUT/h_nonce.txt | sed 's/\r$//'; head -c 500 $OUT/b_nonce.txt; echo
+          curl -s -m 30 -A "$UA" -b cj.txt -D $OUT/h_nonceget.txt -o $OUT/b_nonceget.txt \
+            -w "nonceGET %{http_code} %{size_download}\n" "$H/api/security/session/nonce" \
+            -H "Authorization: $AUTH"
+          head -c 500 $OUT/b_nonceget.txt; echo
+
+          echo "=== 7. archive ==="
+          tar czf out48641a.tgz $OUT
+          echo "ARCHIVE_B64_START"
+          base64 -w0 out48641a.tgz
+          echo
+          echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
