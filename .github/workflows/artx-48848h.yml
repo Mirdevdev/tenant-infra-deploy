@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Explore with f8ecf933 session: roles, parameters, secrets, users pages
+      - name: Explore 48848h
         run: |
           set -u
           H=https://enable-ops-main01.enable-technologies.app
