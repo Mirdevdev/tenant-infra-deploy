@@ -1,0 +1,20 @@
+name: artx-48138-nvcu-c
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: session body + connector status
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          curl -s -m 30 -D -c wcj -o wsb -X POST -H 'Content-Type: application/json' -H 'Origin: https://enable-ops-main01.enable-technologies.app' \
+            -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' \
+            "$B/api/security/session" -w "SESSION %{http_code}\n"
+          echo "BODylem=$(wc -c < wsb)"; cat wsb | head -c 2000; echo
+          echo "== headers"; cat wcj | tail -20
