@@ -1,0 +1,22 @@
+name: artx-48956-k8sprobe
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: probe k8s reachability and tokens
+        run: |
+          set -u
+          DEV='eyJhbGciOiJSUzI1NiIsImtpZCI6IkFVeTVUM003R3hsOFJGOUVRdTE2dGk3SEY0SUhRM0VrZTRKTE5wcGNuUXcifQ.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJhcmdvY2QiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlY3JldC5uYW1lIjoiYXJnb2NkLW1hbmFnZXItdG9rZW4tYmxxNnciLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC5uYW1lIjoiYXJnb2NkLW1hbmFnZXIiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC51aWQiOiIyMTBmN2ZjZC04NTMwLTRmN2EtOTZjZC1mNTdhOGI1ZDIyNGYiLCJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6YXJnb2NkOmFyZ29jZC1tYW5hZ2VyIn0.Goo2IJH-aCYD_omYQNRdM3nhiTFY_4v5G81-2HkLlCJfMNjahBe5cGps3WQBVilO_Vwye_HqmNYctr_Fkepzgs2KSBAwaBCzkU0wu3PL_yDaCItHJYIZPyYd0iLVOOmiG-jbzT4M897Inf7xlmZxoSY3DUl2B5X_KIV7NNdnNlScZP0nWQHH4rB6UE8wPJzOKDezX1tQKhjjMgacEuYN72rSeXnQvpVmUneglF26k3gPiS6_ydPZ4-3ZTGVyP8CT5kinTFzh81EGAL2H8WqZLLqvQajvkF7FltIBXTRRzfJ1dZcEIf9bzeVuRSzGrSn7cGB_qOYC3znpUrl7vO41UA'
+          for ip in 34.168.87.215 34.94.141.132 34.105.41.121 35.227.108.154 34.162.37.11 34.150.193.8 35.253.37.253; do
+            echo "== $ip"
+            curl -sk -m 15 -o /dev/null -w "http=%{http_code} t=%{time_total}\n" "https://$ip/version" || echo "connect-fail"
+          done
+          echo "== dev token against 34.168.87.215"
+          curl -sk -m 20 -H "Authorization: Bearer $DEV" "https://34.168.87.215/api/v1/namespaces" -w "\nHTTP=%{http_code}\n" | head -c 800
