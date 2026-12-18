@@ -1,0 +1,25 @@
+name: artx-48278-users
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  users:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: try candidate API-user emails with Enable01! via API-user idp
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          for E in admin.serviceaccount@enable-ops-main01.enable-technologies.app serviceaccount@enable-ops-main01.enable-technologies.app admin@enable-ops-main01.enable-technologies.app admin.serviceaccount@enable-ops-main01.enable-technologies.app; do
+            curl -s -m 30 -X POST -H 'Content-Type: application/json' \
+              -d "{\"email\":\"$E\",\"password\":\"Enable01!\",\"identity_provider_id\":\"4a6655fc-95ba-44de-bc14-7762e93b7e44\"}" \
+              "$H/api/security/session" -o s.json -w "$E %{http_code} %{size_download}\n"
+            head -c 200 s.json; echo
+          done
+          echo "=== try API-user email without identity_provider_id (password provider path) ==="
+          curl -s -m 30 -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!"}' "$H/api/security/session" -w " %{http_code}\n" | head -c 300; echo
+          echo "=== try users-list email (kshitij) with Enable01! and GCIP PASSWORD identity_provider_id (449864ea..) ==="
+          curl -s -m 30 -X POST -H 'Content-Type: application/json' -d '{"email":"kshitij@enabletechnologiescom.onmicrosoft.com","password":"Enable01!","identity_provider_id":"449864ea-e441-4692-a644-46ec1579398c"}' "$H/api/security/session" -w " %{http_code}\n" | head -c 300; echo
