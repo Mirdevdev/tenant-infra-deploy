@@ -42,16 +42,16 @@ jobs:
             -d '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' \
             "$H/api/connector/recipes/$RID/simulate" -o sim2.out -w "SIM %{http_code} %{size_download}\n"
           python3 - <<'PY'
-import json
-try:
-    o=json.load(open('sim2.out'))
-    lg=o.get('execution_log') or {}
-    print('resource_url', lg.get('resource_url'))
-    print('status', o.get('status'), o.get('message'))
-    for st in (lg.get('step_execution_logs') or []):
-        print('STEP status', st.get('status'), 'err', str(st.get('error_message'))[:500], 'resp', str(st.get('endpoint_response'))[:800])
-except Exception as e: print('parse err',e); print(open('sim2.out').read()[:1000])
-PY
+          import json
+          try:
+              o=json.load(open('sim2.out'))
+              lg=o.get('execution_log') or {}
+              print('resource_url', lg.get('resource_url'))
+              print('status', o.get('status'), o.get('message'))
+              for st in (lg.get('step_execution_logs') or []):
+                  print('STEP status', st.get('status'), 'err', str(st.get('error_message'))[:500], 'resp', str(st.get('endpoint_response'))[:800])
+          except Exception as e: print('parse err',e); print(open('sim2.out').read()[:1000])
+          PY
 
           div=$(date +%s)
           echo "divider=$div"
