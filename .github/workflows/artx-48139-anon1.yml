@@ -1,0 +1,23 @@
+name: artx-48139-anon1
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: anon-probe
+        shell: bash
+        run: |
+          set +e
+          mkdir -p w
+          for H in enable-ops-main01 enable-dev-main01 enable-prod01 enable-prod02 enable-qa-main01 enable-test-main01 enable-prod03 enable-ops-main02; do
+            B="https://$H.enable-technologies.app"
+            echo "=== $H"
+            curl -s -m 20 -D w/h -c w/cj -o w/b -X POST -H 'Content-Type: application/json' -d '{"username":"admin","password":"admin"}' "$B/api/security/session" -w "ANON %{http_code}\n"
+            head -c 150 w/b; echo
+            grep -i '^authorization' w/h | cut -c1-80
+            curl -s -m 20 -D w/h2 -c w/cj2 -o w/b2 -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "APISVC %{http_code}\n"
+            head -c 150 w/b2; echo
+          done
