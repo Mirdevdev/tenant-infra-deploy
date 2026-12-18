@@ -1,0 +1,34 @@
+name: artx-47166-restore
+on:
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: restore-deluxe-credential-and-check-version
+        shell: bash
+        run: |
+          set +e
+          B="https://enable-ops-main01.enable-technologies.app"
+          mkdir -p w
+          for i in 1 2 3 4 5; do
+            curl -s -m 30 -D w/sh -c w/cj -o w/sb -X POST -H 'Content-Type: application/json' -d '{"email":"admin.serviceaccount@enable-ops-main01.enable-technologies.app","password":"Enable01!","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44"}' "$B/api/security/session" -w "SESSION %{http_code}\n"
+            grep -qi '^authorization:' w/sh && break
+            sleep 15
+          done
+          TOK=$(grep -i '^authorization:' w/sh | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' w/sh | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          CID="4c39ccbf-33a6-4490-9c67-0a92e4caba45"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/c2.json "$B/api/connector/credentials/$CID" -w "GETC2 %{http_code}\n"
+          python3 - <<'PYX'
+          import json
+          c=json.load(open('w/c2.json')); print('before', c.get('base_resource_url'), c.get('version'))
+          c['base_resource_url']='https://enable-ops01.enable-technologies.app/api/mock/deluxe/merchant-services'
+          json.dump(c,open('w/c2p.json','w')); open('w/c2v','w').write(str(c.get('version')))
+          PYX
+          curl -s -m 60 -b w/cj -X PUT -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $(cat w/c2v)" --data-binary @w/c2p.json "$B/api/connector/credentials/$CID" -o /dev/null -w "PUTCRED %{http_code}\n"
+          curl -s -m 60 -b w/cj -H "Authorization: $TOK" -H "X-Nonce: $NON" -o w/v.json "$B/api/connector/versions/2d42f854-29f1-48c3-a3b5-c1fc167b72bd"
+          python3 -c "import json; d=json.load(open('w/v.json')); print('version base_url', repr(d.get('base_url')), d.get('version'))"
+          echo ARTX_END
