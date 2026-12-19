@@ -33,22 +33,22 @@ jobs:
           }
           seturl() {
             python3 -c "import json;b=json.load(open('out/cred_cur.json'));b['base_resource_url']=open('out/url.txt').read().strip();json.dump(b,open('out/putbody.json','w'))"
-            curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hp.txt -o $OUT/bp.json -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/putbody.json
-            ETAG=$(grep -i '^x-etag:' $OUT/hp.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
-            echo "NEW ETAG=$ETAG"
-          }
-          sim() {
-            echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
-            curl -s -m 170 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json || echo "sim curl exit=$?"
+                      curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hp.txt -o $OUT/bp.json -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/putbody.json
+                      ETAG=$(grep -i '^x-etag:' $OUT/hp.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+                      echo "NEW ETAG=$ETAG"
+                    }
+                    sim() {
+                      echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
+                      curl -s -m 170 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json || echo "sim curl exit=$?"
             python3 -c "
-import json
-o=json.load(open('out/sim.json'))
-d=o.get('data') or {}
-print('authfun',d.get('is_authentication_functional'),'err',str(d.get('error_message'))[:600].replace(chr(10),' '))
-print('resource_url',(o.get('execution_log') or {}).get('resource_url'))
-for st in ((o.get('execution_log') or {}).get('step_execution_logs') or []):
-    print('STEP',st.get('status'),'RESP',str(st.get('endpoint_response'))[:2000])
-"
+          import json
+          o=json.load(open('out/sim.json'))
+          d=o.get('data') or {}
+          print('authfun',d.get('is_authentication_functional'),'err',str(d.get('error_message'))[:600].replace(chr(10),' '))
+          print('resource_url',(o.get('execution_log') or {}).get('resource_url'))
+          for st in ((o.get('execution_log') or {}).get('step_execution_logs') or []):
+              print('STEP',st.get('status'),'RESP',str(st.get('endpoint_response'))[:2000])
+          "
           }
           login; echo "TOKlen=${#TOK}"
           for U in "https://ci.enable-technologies.io/login" "https://ci.enable-technologies.io/./login" "https://ci.enable-technologies.io/./api/json"; do
