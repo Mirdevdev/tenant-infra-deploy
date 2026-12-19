@@ -1,0 +1,97 @@
+name: artx-49227a-genauth
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49227a.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Login f8ecf933 + credential list analysis + generate_authorization_header test
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
+
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code} %{size_download}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOK len=${#TOK} NON=$NON"
+          echo "$TOK" > $OUT/tok.txt
+          echo "$NON" > $OUT/non.txt
+
+          echo "=== credential list ==="
+          curl -s -m 60 -A "$UA" -b $OUT/cj_f8 -o $OUT/creds.json -w "creds %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials?page=1&size=200" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          python3 - <<'PY'
+          import json
+          d=json.load(open("out/creds.json"))
+          items = d.get("items") or d.get("data") or d
+          if isinstance(items, dict): items = items.get("items") or []
+          print("n=", len(items))
+          for it in items:
+              if it.get("generate_authorization_header") or it.get("allow_additional_parameter") or it.get("parameters"):
+                  print("GAH", it.get("id"), it.get("code"), "gah=",it.get("generate_authorization_header"), "adp=",it.get("allow_additional_parameter"), "params=",str(it.get("parameters"))[:200], "credkeys=",list((it.get("credential") or {}).keys()), "proto=",it.get("protocol"), "pt=",it.get("provider_type"), "gt=",it.get("grant_type"))
+          PY
+
+          echo "=== GET cred 4c39ccbf ==="
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_c1.txt -o $OUT/b_c1.json \
+            -w "get1 %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          cat $OUT/h_c1.txt | grep -i etag
+          head -c 2000 $OUT/b_c1.json; echo
+
+          ETAG=$(grep -i '^x-etag:' $OUT/h_c1.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          echo "ETAG=$ETAG"
+          python3 - <<'PY'
+          import json
+          b=json.load(open("out/b_c1.json"))
+          b["generate_authorization_header"]=True
+          json.dump(b, open("out/put1.json","w"))
+          print("put body keys:", sorted(b.keys()))
+          print(json.dumps(b)[:2000])
+          PY
+
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_p1.txt -o $OUT/b_p1.json \
+            -w "put1 %{http_code} %{size_download}\n" -X PUT \
+            "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H "Content-Type: application/json" -H "X-Etag: $ETAG" \
+            --data-binary @out/put1.json
+          grep -i etag $OUT/h_p1.txt
+          head -c 1500 $OUT/b_p1.json; echo
+
+          echo "=== simulate after generate_authorization_header=true ==="
+          S=`echo "{\"data\":{},\"connector_version_code\":\"DELUXE_MERCHANT_SERVICES_1.0.0\",\"connector_code\":\"DELUXE_MERCHANT_SERVICES\"}"`
+          echo "$S" > $OUT/simreq.json
+          curl -s -m 120 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim1.json -w "sim1 %{http_code} %{size_download}\n" \
+            -X POST "$H/api/connector/recipes/bec8b8b6-1a5a-4430-b61f-e473016b0554/simulate" \
+            -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' \
+            --data-binary @$OUT/simreq.json
+          python3 - <<'PY'
+          import json
+          o=json.load(open("out/sim1.json"))
+          print("status", o.get("status"))
+          d=o.get("data") or {}
+          print("authfun", d.get("is_authentication_functional"), "err", str(d.get("error_message"))[:500])
+          lg=o.get("execution_log") or {}
+          print("resource_url", lg.get("resource_url"))
+          for st in (lg.get("step_execution_logs") or []):
+              print("STEP", st.get("status"), "req=", str(st.get("endpoint_request"))[:300], "resp=", str(st.get("endpoint_response"))[:500], "err=", str(st.get("error_message"))[:300], "hdr=", str(st.get("endpoint_response_headers"))[:300])
+          print(json.dumps(o)[:4000])
+          PY
+
+          echo "=== archive ==="
+          tar czf out49227a.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49227a.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
