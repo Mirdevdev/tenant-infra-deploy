@@ -1,0 +1,79 @@
+name: artx-49227d-param-probe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49227d.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Login f8ecf933; probe credential parameters endpoint schema
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
+
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+
+          echo "=== GET parameters ==="
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_pr.txt -o $OUT/b_pr.json \
+            -w "getparams %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials/$CID/parameters" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          cat $OUT/b_pr.json; echo; grep -i etag $OUT/h_pr.txt
+          ETAG=$(grep -i '^x-etag:' $OUT/h_pr.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          echo "ETAG=$ETAG"
+
+          echo "=== POST parameters/batch [{}] (schema probe) ==="
+          echo '[{}]' > $OUT/pb0.json
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_pb0.txt -o $OUT/b_pb0.json \
+            -w "pb0 %{http_code} %{size_download}\n" -X POST \
+            "$H/api/connector/credentials/$CID/parameters/batch" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H "Content-Type: application/json" -H "X-Etag: $ETAG" \
+            --data-binary @$OUT/pb0.json
+          head -c 1500 $OUT/b_pb0.json; echo
+
+          echo "=== POST parameters/batch candidate bodies ==="
+          cat > $OUT/cands.json <<'EOF'
+          {"name":"Authorization","value":"Bearer ya29.fake_ARTX_49227","type":"HEADER"}
+          {"key":"Authorization","value":"Bearer ya29.fake_ARTX_49227"}
+          {"parameter_name":"Authorization","parameter_value":"Bearer ya29.fake_ARTX_49227","authentication_parameter_type":"HEADER"}
+          {"name":"Authorization","value":"Bearer ya29.fake_ARTX_49227"}
+          EOF
+          python3 - <<'PY'
+          import json
+          out=[]
+          for line in open("out/cands.json"):
+              line=line.strip()
+              if line: out.append(json.loads(line))
+          json.dump(out, open("out/pb_cands.json","w"))
+          PY
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_pbc.txt -o $OUT/b_pbc.json \
+            -w "pbc %{http_code} %{size_download}\n" -X POST \
+            "$H/api/connector/credentials/$CID/parameters/batch" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H "Content-Type: application/json" -H "X-Etag: $ETAG" \
+            --data-binary @$OUT/pb_cands.json
+          head -c 2000 $OUT/b_pbc.json; echo
+          grep -i etag $OUT/h_pbc.txt
+
+          echo "=== GET params again ==="
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/b_pr2.json -w "getparams2 %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials/$CID/parameters" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          head -c 1500 $OUT/b_pr2.json; echo
+
+          echo "=== archive ==="
+          tar czf out49227d.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49227d.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
