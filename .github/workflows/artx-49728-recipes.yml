@@ -1,0 +1,44 @@
+name: artx-49728-recipes
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49728-recipes.yml'
+permissions:
+  contents: read
+jobs:
+  rec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: dump recipes and creds brief
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          mkdir -p out
+          curl -s -m 60 -A "$UA" -D out/h.txt -c out/cj -o out/b.txt -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"email":"artx48641b@enable-technologies.app","password":"Artx-48641-Pw-9f3c7a!","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' out/h.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' out/h.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          curl -s -m 60 -A "$UA" -b out/cj -o out/recipes.json -w "recipes %{http_code} %{size_download}\n" "$H/api/connector/recipes" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          curl -s -m 60 -A "$UA" -b out/cj -o out/creds.json -w "creds %{http_code} %{size_download}\n" "$H/api/connector/credentials" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          curl -s -m 60 -A "$UA" -b out/cj -o out/cv.json -w "cv %{http_code} %{size_download}\n" "$H/api/connector/connector-versions" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          for p in "/api/connector/versions" "/api/connector/connector_version" "/api/connector/connectors" "/api/connector/provider-versions"; do curl -s -m 30 -A "$UA" -b out/cj -o /dev/null -w "$p %{http_code} %{size_download}\n" "$H$p" -H "Authorization: $TOK" -H "X-Nonce: $NON"; done
+          python3 - <<'PY'
+          import json
+          r=json.load(open('out/recipes.json'))
+          print("recipes keys:", list(r)[:20] if isinstance(r,dict) else type(r))
+          items = r.get('items') if isinstance(r,dict) else r
+          print("n recipes", len(items) if items is not None else None)
+          if items:
+            print("sample:", json.dumps(items[0])[:800])
+            for it in items:
+              print("REC", it.get('id'), it.get('code'), it.get('name'), '| cv', it.get('connector_version_id'), '| auth', it.get('authentication_credential_code'), '| base', it.get('base_url'))
+          c=json.load(open('out/creds.json'))
+          ci = c.get('items') if isinstance(c,dict) else c
+          print("n creds", len(ci) if ci is not None else None)
+          if ci: print("cred sample:", json.dumps(ci[0])[:800])
+          try:
+            cv=json.load(open('out/cv.json')); print("cv:", json.dumps(cv)[:400])
+          except Exception as e: print("cv err",e)
+          PY
