@@ -20,7 +20,7 @@ jobs:
           EMAIL="artx48641b@enable-technologies.app"
           PW='Artx-48641-Pw-9f3c7a!'
           CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
-          REC=b8b8b6-1a5a-4430-b61f-e473016b0554
+          REC=bec8b8b6-1a5a-4430-b61f-e473016b0554
           cat > parse_sim.py <<'PYEOF'
           import json,sys
           try: o=json.load(open('out/sim.json'))
@@ -55,7 +55,7 @@ jobs:
           }
           sim() {
             echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
-            curl -s -m 120 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" -X POST "$H/api/connector/recipes/bec$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json
+            curl -s -m 120 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json
             python3 parse_sim.py
           }
           login
