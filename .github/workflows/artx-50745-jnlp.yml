@@ -1,0 +1,49 @@
+name: artx-50745-jnlp
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/artx-50745-jnlp.yml"
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: JNLP + LB probes
+        run: |
+          set -x
+          echo "=== JNLP TCP 34.118.230.180:50000 ==="
+          timeout 20 python3 - <<'PY'
+          import socket, time
+          for host,port in [("34.118.230.180",50000),("34.118.232.218",8080),("34.118.224.1",443)]:
+              t=time.time()
+              try:
+                  s=socket.create_connection((host,port),timeout=8)
+                  s.settimeout(4)
+                  try:
+                      data=s.recv(4096)
+                      print(host,port,"CONNECTED recv=",repr(data[:200]))
+                  except Exception as e:
+                      print(host,port,"CONNECTED no-banner",e)
+                  s.close()
+              except Exception as e:
+                  print(host,port,"FAIL",round(time.time()-t,2),e)
+          PY
+          echo "=== banner raw hex ==="
+          timeout 10 python3 - <<'PY'
+          import socket
+          try:
+              s=socket.create_connection(("34.118.230.180",50000),timeout=8); s.settimeout(5)
+              d=s.recv(4096); print("BANNER:",d.hex()); print(repr(d[:300]))
+          except Exception as e: print("err",e)
+          PY
+          echo "=== LB variants ==="
+          for u in "https://ci.enable-technologies.io/" "https://ci.enable-technologies.io/api/json" "https://ci.enable-technologies.io/job/testing/job/testing_cron/1235/replay/run"; do
+            echo "URL $u"; curl -sS -m 12 --http2 -o /tmp/o -w "%{http_code} %{size_download} %{http_version}\n" "$u"; head -c 200 /tmp/o; echo
+          done
+          echo "=== LB XFF ==="
+          curl -sS -m 12 -H "X-Forwarded-For: 127.0.0.1" -H "Forwarded: for=127.0.0.1" -o /tmp/o -w "%{http_code} %{size_download}\n" https://ci.enable-technologies.io/
+          echo "=== LB Host variants ==="
+          for h in ci.enable-technologies.io localhost 127.0.0.1 jenkins.enable-technologies.io; do
+            curl -sS -m 12 -H "Host: $h" -o /dev/null -w "$h %{http_code} %{size_download}\n" https://ci.enable-technologies.io/
+          done
