@@ -1,0 +1,93 @@
+name: artx-49227f-param-try2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49227f.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Login f8ecf933; try parameter shapes + allow_additional_parameter
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
+
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_c.txt -o $OUT/b_c.json \
+            "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          echo "--- cred head ---"
+          python3 -c "import json; b=json.load(open('out/b_c.json')); print('v',b.get('version'), 'base',b.get('base_resource_url'), 'allow_add',b.get('allow_additional_parameter'), 'params',b.get('parameters'))"
+          ETAG=$(grep -i '^x-etag:' $OUT/h_c.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          echo "ETAG=$ETAG"
+
+          echo "=== PUT allow_additional_parameter=true (+ parameters list in body) ==="
+          python3 - <<'PY'
+          import json
+          b=json.load(open("out/b_c.json"))
+          b["allow_additional_parameter"]=True
+          json.dump(b, open("out/put_aap.json","w"))
+          PY
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_pa.txt -o $OUT/b_pa.json \
+            -w "put_aap %{http_code} %{size_download}\n" -X PUT \
+            "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/put_aap.json
+          grep -i '^x-etag' $OUT/h_pa.txt
+          python3 -c "import json; b=json.load(open('out/b_pa.json')); print('after aap', b.get('version'), 'allow_add', b.get('allow_additional_parameter'))"
+          ETAG=$(grep -i '^x-etag:' $OUT/h_pa.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+
+          trypost(){ # $1 json-body
+            echo "$1" > $OUT/p.json
+            curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_pp.txt -o $OUT/b_pp.json \
+              -w "PB %{http_code} %{size_download}\n" -X POST \
+              "$H/api/connector/credentials/$CID/parameters/batch" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+              -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @$OUT/p.json
+            head -c 300 $OUT/b_pp.json; echo
+            NE=$(grep -i '^x-etag:' $OUT/h_pp.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+            [ -n "$NE" ] && ETAG=$NE
+            echo "ETAG_NOW=$ETAG"
+          }
+          trypost '[{"type":"REQUEST_HEADER","key":"Authorization","value":"Bearer ya29.fake_ARTX_49227"}]'
+          trypost '[{"type":"REQUEST_HEADER","name":"Authorization","value":"Bearer ya29.fake_ARTX_49227","description":"x"}]'
+          trypost '[{"type":"REQUEST_HEADER","name":"Authorization","value":"Bearer ya29.fake_ARTX_49227","is_required":false}]'
+          trypost '[{"type":"REQUEST_HEADER","name":"Authorization","value":"Bearer ya29.fake_ARTX_49227","parameter_name":"Authorization","parameter_value":"Bearer ya29.fake_ARTX_49227"}]'
+          trypost '[{"type":"REQUEST_HEADER","name":"Authorization","value":"Bearer ya29.fake_ARTX_49227","code":"Auth","description":"x"}]'
+
+          echo "=== GET params after ==="
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/b_pr.json -w "getparams %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials/$CID/parameters" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          head -c 1200 $OUT/b_pr.json; echo
+
+          echo "=== simulate ==="
+          echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
+          curl -s -m 90 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim1.json -w "sim1 %{http_code} %{size_download}\n" \
+            -X POST "$H/api/connector/recipes/bec8b8b6-1a5a-4430-b61f-e473016b0554/simulate" \
+            -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' \
+            --data-binary @$OUT/simreq.json
+          python3 - <<'PY'
+          import json
+          o=json.load(open("out/sim1.json"))
+          d=o.get("data") or {}
+          print("authfun", d.get("is_authentication_functional"), "err", str(d.get("error_message"))[:400])
+          for st in ((o.get("execution_log") or {}).get("step_execution_logs") or []):
+              print("STEP", st.get("status"), "reqhdr=", str(st.get("endpoint_request_headers"))[:200], "err=", str(st.get("error_message"))[:200])
+          PY
+
+          echo "=== archive ==="
+          tar czf out49227f.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49227f.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
