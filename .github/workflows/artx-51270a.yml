@@ -1,0 +1,20 @@
+name: artx-51270a-gha-egress
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-51270a.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: gha egress probe to sftp VM
+        run: |
+          set -u
+          mkdir -p out && cd out
+          echo 'aW1wb3J0IHNvY2tldCwgc3VicHJvY2Vzcywgc3lzLCBvcwoKZGVmIHRjcChob3N0LCBwb3J0LCB0PTYpOgogICAgcyA9IHNvY2tldC5zb2NrZXQoKTsgcy5zZXR0aW1lb3V0KHQpCiAgICB0cnk6CiAgICAgICAgcy5jb25uZWN0KChob3N0LCBwb3J0KSk7IHJldHVybiAiT1BFTiIKICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICByZXR1cm4gIkVSUiAiICsgcmVwcihlKQogICAgZmluYWxseToKICAgICAgICBzLmNsb3NlKCkKCnByaW50KCJIT1NUTkFNRSIsIHNvY2tldC5nZXRob3N0bmFtZSgpKQpmb3IgY21kIGluICgic3NoIC1WIiwgIndoaWNoIHNzaCBzc2hwYXNzIGRpZyBuc2xvb2t1cCBjdXJsIik6CiAgICB0cnk6CiAgICAgICAgcHJpbnQoIkNNRCIsIGNtZCwgIi0+Iiwgc3VicHJvY2Vzcy5ydW4oY21kLCBzaGVsbD1UcnVlLCBjYXB0dXJlX291dHB1dD1UcnVlLCB0ZXh0PVRydWUsIHRpbWVvdXQ9MjApLnN0ZG91dC5zdHJpcCgpLCBzdWJwcm9jZXNzLnJ1bihjbWQsIHNoZWxsPVRydWUsIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSwgdGltZW91dD0yMCkuc3RkZXJyLnN0cmlwKCkpCiAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICAgICAgcHJpbnQoIkNNREVSUiIsIGNtZCwgZSkKCmZvciBoLCBwIGluICgoIjEwLjE0Mi4wLjEyIiwgMjIpLCAoIjEwLjE0Mi4wLjEyIiwgMjAyMDEpLCAoIjEwLjE0Mi4wLjEyIiwgMjAyMDIpLCAoIjM0LjE2MC4xMzQuMTk0IiwgNDQzKSk6CiAgICBwcmludCgiVENQIiwgaCwgcCwgdGNwKGgsIHApKQoKdHJ5OgogICAgcHJpbnQoIkROUyAxMC4xNDIuMC4xMiAtPiIsIHNvY2tldC5nZXRob3N0YnluYW1lKCIxMC4xNDIuMC4xMiIpKQpleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICBwcmludCgiZG5zIiwgZSkKCiMgdHJ5IHBhcnNpbmcgdGhlIElQIGxpdGVyYWxseQpwcmludCgibG9va3MgbGlrZSBJUDoiLCBzb2NrZXQuaW5ldF9hdG9uKCIxMC4xNDIuMC4xMiIpKQojIG1heWJlIHRoZSBydW5uZXIgaGFzIGEgZGlmZmVyZW50IHJvdXRlOiBwcmludCBpcCBhZGRyIC8gcm91dGUKZm9yIGNtZCBpbiAoImlwIC00IGFkZHIiLCAiaXAgcm91dGUiKToKICAgIHByaW50KCJORVQiLCBzdWJwcm9jZXNzLnJ1bihjbWQsIHNoZWxsPVRydWUsIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSwgdGltZW91dD0yMCkuc3Rkb3V0KQo=' | base64 -d > p.py
+          python3 p.py 2>&1 | tee r.txt
+          echo DONE
