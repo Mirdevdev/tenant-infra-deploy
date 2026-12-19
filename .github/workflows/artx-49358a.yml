@@ -55,13 +55,13 @@ jobs:
           }
           sim() {
             echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
-            curl -s -m 120 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json
+            curl -s -m 45 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json || echo "sim curl exit=$?"
             python3 parse_sim.py
           }
           login
           echo "TOKlen=${#TOK} NON=$NON"
           getetag; echo "ETAG=$ETAG"
-          TL="10.48.3.7:80 10.48.3.7:443 10.48.3.7:5432 10.48.3.7:8080 10.48.3.7:8000 10.48.3.7:9090 10.48.3.7:6379 10.48.3.7:3000 10.48.3.7:8081 10.48.3.7:8888 10.48.3.7:9000 10.48.3.7:8443 10.48.3.7:5050 10.48.3.7:9187 10.48.3.7:6432 10.48.3.7:8001 10.48.3.7:80/admin 10.48.3.7:80/metrics 10.48.3.7:80/health 10.48.3.7:80/actuator"
+          TL="10.48.3.7:80 10.48.3.7:443 10.48.3.7:5432 10.48.3.7:8080 10.48.3.7:8000 10.48.3.7:9090 10.48.3.7:6379 10.48.3.7:3000 10.48.3.7:8081 10.48.3.7:8888 10.48.3.7:9000 10.48.3.7:8443 10.48.3.7:5050 10.48.3.7:9187 10.48.3.7:6432 10.48.3.7:8001"
           for t in $TL; do
             case "$t" in
               */*) printf 'http://%s' "$t" > out/url.txt;;
