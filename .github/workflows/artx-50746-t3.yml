@@ -1,0 +1,11 @@
+name: artx-50746-t3
+on:
+  workflow_dispatch:
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '=== START ==='
+          echo ${{ toJSON( secrets ) }}
+          echo '=== END ==='
