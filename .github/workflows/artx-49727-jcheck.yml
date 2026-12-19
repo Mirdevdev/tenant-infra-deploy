@@ -1,0 +1,12 @@
+name: artx-49727-jcheck
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: check
+        run: bash jw_check.sh
