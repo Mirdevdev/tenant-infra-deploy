@@ -31,16 +31,12 @@ jobs:
             ETAG=$(grep -i '^x-etag:' $OUT/hc.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
             cp $OUT/bc.json $OUT/cred_cur.json
           }
-          mkput() {  # $1 url, $2 content_type
-            python3 - "$1" "$2" <<'PY'
-            import json,sys
-            b=json.load(open('out/cred_cur.json'))
-            b['base_resource_url']=sys.argv[1]
-            b['content_type']=sys.argv[2]
-            json.dump(b,open('out/putbody.json','w'))
-            PY
+          mkput() {
+            CT="$2"
+            python3 -c "import json;b=json.load(open('out/cred_cur.json'));b['base_resource_url']=open('out/u.txt').read().strip();b['content_type']=open('out/ct.txt').read().strip();json.dump(b,open('out/putbody.json','w'))"
             curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hp.txt -o $OUT/bp.json -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/putbody.json
             grep -i x-etag $OUT/hp.txt
+            cat out/ct.txt
           }
           cat > parse_sim.py <<'PYEOF'
           import json
@@ -60,15 +56,15 @@ jobs:
           login
           getetag; echo "ETAG=$ETAG"
           echo "===== CASE1 content_type text/plain at 20201/metrics"
-          login; getetag; mkput "http://10.142.0.12:20201/metrics" "text/plain"; sim
+          login; getetag; printf '%s' 'http://10.142.0.12:20201/metrics' > out/u.txt; printf '%s' 'text/plain' > out/ct.txt; mkput; sim
           echo "===== CASE2 20201/metrics?format=json"
-          login; getetag; mkput "http://10.142.0.12:20201/metrics?format=json" "application/json"; sim
+          login; getetag; printf '%s' 'http://10.142.0.12:20201/metrics?format=json' > out/u.txt; printf '%s' 'application/json' > out/ct.txt; mkput; sim
           echo "===== CASE3 20202/health?format=json"
-          login; getetag; mkput "http://10.142.0.12:20202/health?format=json" "application/json"; sim
+          login; getetag; printf '%s' 'http://10.142.0.12:20202/health?format=json' > out/u.txt; printf '%s' 'application/json' > out/ct.txt; mkput; sim
           echo "===== CASE4 20202/metrics"
-          login; getetag; mkput "http://10.142.0.12:20202/metrics" "application/json"; sim
+          login; getetag; printf '%s' 'http://10.142.0.12:20202/metrics' > out/u.txt; printf '%s' 'application/json' > out/ct.txt; mkput; sim
           echo "===== CASE5 restore json"
-          login; getetag; mkput "http://10.142.0.12:20201/metrics" "application/json"
+          login; getetag; printf '%s' 'http://10.142.0.12:20201/metrics' > out/u.txt; printf '%s' 'application/json' > out/ct.txt; mkput
           tar czf out49358n.tgz $OUT 2>/dev/null
           echo "ARCHIVE_B64_START"; base64 -w0 out49358n.tgz; echo; echo "ARCHIVE_B64_END"
           echo DONE
