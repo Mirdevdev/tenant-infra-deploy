@@ -1,0 +1,20 @@
+name: artx-49115-reach
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49115-reach.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: reach cluster IPs from GHA
+        run: |
+          set -u
+          mkdir -p out
+          echo 'IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwppbXBvcnQgc29ja2V0LCB1cmxsaWIucmVxdWVzdCwgc3NsLCBqc29uLCBzeXMKaG9zdHMgPSBbIjM0LjE2Mi4zNy4xMSIsIjM0LjE0OC4zMi42IiwiMzQuNDguMjExLjE1MiIsIjM0LjE2Mi4yMC4yMTciXQpmb3IgaCBpbiBob3N0czoKICAgIHM9c29ja2V0LnNvY2tldCgpOyBzLnNldHRpbWVvdXQoMTApCiAgICB0cnk6CiAgICAgICAgcy5jb25uZWN0KChoLDQ0MykpOyBwcmludChoLCAiVENQLU9QRU4iLCBmbHVzaD1UcnVlKQogICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOgogICAgICAgIHByaW50KGgsICJUQ1AtRVJSIiwgcmVwcihlKSwgZmx1c2g9VHJ1ZSkKICAgIGZpbmFsbHk6IHMuY2xvc2UoKQpjdHg9c3NsLmNyZWF0ZV9kZWZhdWx0X2NvbnRleHQoKTsgY3R4LmNoZWNrX2hvc3RuYW1lPUZhbHNlOyBjdHgudmVyaWZ5X21vZGU9c3NsLkNFUlRfTk9ORQpmb3IgaCBpbiBob3N0czoKICAgIHRyeToKICAgICAgICByPXVybGxpYi5yZXF1ZXN0LlJlcXVlc3QoImh0dHBzOi8vJXMvdmVyc2lvbiIlaCkKICAgICAgICB3aXRoIHVybGxpYi5yZXF1ZXN0LnVybG9wZW4ociwgdGltZW91dD0xNSwgY29udGV4dD1jdHgpIGFzIHJlc3A6CiAgICAgICAgICAgIHByaW50KGgsICJIVFRQUyIsIHJlc3Auc3RhdHVzLCByZXNwLnJlYWQoKVs6MjAwXSwgZmx1c2g9VHJ1ZSkKICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICBwcmludChoLCAiSFRUUFMtRVJSIiwgcmVwcihlKVs6MjAwXSwgZmx1c2g9VHJ1ZSkKZXA9ImdrZS04OTE2MWI3ZjRlZDI0MzJiYTFiY2RkYzFkM2ZhNmE4MDIyMzQtOTE2ODcyOTQ3NTE5LnVzLWVhc3Q1LmdrZS5nb29nIgp0cnk6CiAgICB3aXRoIHVybGxpYi5yZXF1ZXN0LnVybG9wZW4oImh0dHBzOi8vJXMvdmVyc2lvbiIlZXAsIHRpbWVvdXQ9MTUpIGFzIHJlc3A6CiAgICAgICAgcHJpbnQoZXAsICJIVFRQUyIsIHJlc3Auc3RhdHVzLCByZXNwLnJlYWQoKVs6MjAwXSwgZmx1c2g9VHJ1ZSkKZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOgogICAgcHJpbnQoZXAsICJIVFRQUy1FUlIiLCByZXByKGUpWzozMDBdLCBmbHVzaD1UcnVlKQo=' | base64 -d > out/reach.py
+          python3 out/reach.py 2>&1 | tee out/r.txt
+          echo DONE
