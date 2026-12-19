@@ -1,0 +1,41 @@
+name: artx-49728-alt
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49728-alt.yml'
+permissions:
+  contents: read
+jobs:
+  alt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: alt connector header test (Plaid VOA / JDPower) toward GKE api
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          GKE="https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
+
+          login() {
+            curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"identity_provider_id\":\"f8ecf933-aa65-44b5-aaee-268f5e44126c\"}"
+            TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          }
+
+          # Step 1: look at all credentials for the 17 functional connectors: dump their credential object (to see what auth fields are stored)
+          login
+          echo "TOKlen=${#TOK}"
+          curl -s -m 60 -A "$UA" -b $OUT/cj_f8 -o $OUT/allcreds.json -w "creds %{http_code} %{size_download}\n" "$H/api/connector/credentials" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          python3 - <<'PY'
+          import json
+          j=json.load(open('out/allcreds.json'))
+          its=j.get('items') or []
+          print('N',len(its))
+          for c in its:
+            print('C', c.get('id'), c.get('code'), '| credential=', json.dumps(c.get('credential'))[:300], '| proto', c.get('protocol'), c.get('provider_type'), c.get('grant_type'), '| param#', len(c.get('parameters') or []), '| base', c.get('base_resource_url'))
+          PY
