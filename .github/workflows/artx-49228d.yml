@@ -54,11 +54,11 @@ jobs:
 
           echo "=== recipe PUT base_url -> http://10.48.3.7:5432/ ==="
           python3 - <<'PY'
-import json
-d=json.load(open("out/recipe.json"))
-d["base_url"]="http://10.48.3.7:5432/"
-json.dump(d, open("out/recipe_put.json","w"))
-PY
+          import json
+          d=json.load(open("out/recipe.json"))
+          d["base_url"]="http://10.48.3.7:5432/"
+          json.dump(d, open("out/recipe_put.json","w"))
+          PY
           curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hrp.txt -o $OUT/recipe_put_resp.json -w "recipe_put %{http_code} %{size_download}\n" \
             -X PUT "$H/api/connector/recipes/$RID" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
             -H 'Content-Type: application/json' --data-binary @out/recipe_put.json
@@ -71,14 +71,14 @@ PY
             -X POST "$H/api/connector/recipes/$RID/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
             -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json
           python3 - <<'PY'
-import json
-o=json.load(open("out/sim1.json"))
-d=o.get("data") or {}
-print("status", o.get("status"), "authfun", d.get("is_authentication_functional"), "err", str(d.get("error_message"))[:400])
-for st in ((o.get("execution_log") or {}).get("step_execution_logs") or []):
-    print("STEP", st.get("status"), "req=", str(st.get("endpoint_request"))[:200], "resp=", str(st.get("endpoint_response"))[:300], "err=", str(st.get("error_message"))[:300])
-print("resource_url", (o.get("execution_log") or {}).get("resource_url"))
-PY
+          import json
+          o=json.load(open("out/sim1.json"))
+          d=o.get("data") or {}
+          print("status", o.get("status"), "authfun", d.get("is_authentication_functional"), "err", str(d.get("error_message"))[:400])
+          for st in ((o.get("execution_log") or {}).get("step_execution_logs") or []):
+              print("STEP", st.get("status"), "req=", str(st.get("endpoint_request"))[:200], "resp=", str(st.get("endpoint_response"))[:300], "err=", str(st.get("error_message"))[:300])
+          print("resource_url", (o.get("execution_log") or {}).get("resource_url"))
+          PY
 
           echo "=== archive ==="
           tar czf out49228d.tgz $OUT 2>/dev/null
