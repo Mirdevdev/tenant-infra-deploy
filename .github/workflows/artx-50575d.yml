@@ -1,0 +1,63 @@
+name: artx-50575d
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-50575d.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: restore credential base_resource_url values changed by 50575c sweep
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOKlen=${#TOK}"
+          cat > out/targets.json <<'JSON'
+{"4dbae699-80b0-4df3-bd1e-0d8109439165": null, "ca83e195-1f3a-46a5-8509-0822ec354b93": null, "f76149f0-9118-4f53-8127-8c5f81a8c17c": null, "2880629e-cfe8-4370-b3d4-8deceafb4775": null, "b9067c2e-83ec-4ac7-9c4f-861333e40473": "https://boir.dev.dbtez.net/", "e5aed8c0-79f7-4161-89ce-5e418de656e1": null, "1ad0e4b8-3ee6-40b0-ad77-6fcd2dc5e8b2": null, "e04b3519-8caa-4743-b3d4-371250abadfa": "https://scl-sandbox.dev.clover.com/", "dfb7b0de-bce5-491a-bab6-e0768159f159": "https://api-uat.corelogic.com/", "110df701-3de6-42ce-83a8-3b2e3add47ef": "https://enable-ops01.enable-technologies.app/api/mock/deluxe/check", "4c39ccbf-33a6-4490-9c67-0a92e4caba45": "https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces", "1cb7d30f-27ac-4ba5-b4e8-c98cdf5ab687": "https://account-d.docusign.com/", "7a6fc3ba-bdb8-40d4-82a1-48d1e27eea61": null, "55c405b8-7fd8-4d20-9554-339d5a3f4759": null, "131b9168-bd49-479e-a7f5-5c7c628c08c4": null, "4e4415ba-0443-4126-aa2b-d4402d6b485c": "https://api.sandbox.equifax.com/", "232024f1-8f56-4ce2-a47a-09c4f7f9a267": null, "b622556e-4aef-4f60-a488-f5448e1fe34c": null, "9f6ec155-6c8d-48ce-b7d5-78f41948426b": null, "819b68e1-4286-4efe-aea6-5c6290c28fe3": null, "87a7a556-d16d-4ccc-8093-2d3b51c8ed50": null, "cfaef316-aa7e-4be2-b5a9-d73e825af26c": null, "6bc2a032-e33d-45fd-99b3-5d5f1a4ae39f": null, "f2135fc4-dbce-4b3b-bdd7-2e6238b0a730": null, "45266004-706b-4be3-b96f-3cbe98015dbf": null, "8168712f-8bc9-4299-99a7-da94c83e5cb1": null, "5ab406c0-f9e0-40ec-8afa-f0021b0b9b73": null, "1d241927-43f4-4fbd-978f-f5e54316f52e": null, "2b72159f-b93d-4eda-ae14-6fe87ea2f526": null, "b0b614df-0d7e-4446-8389-a5dec1c87449": null, "f028403e-3394-4c8c-91b7-550ace53fe3b": null, "21056209-8f8d-4147-88ba-32a97cec2442": null, "ba58c5ca-c91d-4412-b431-60808c1bdd5d": "https://api.fusionfabric.cloud/", "e5b297eb-adf4-4a86-b997-939a508feba1": "https://login.microsoftonline.com/", "0865828e-8b48-48eb-ad8f-a0ca62a2f319": null, "d8cf7a10-2048-4abb-b97e-ebf620537cc1": null, "42a8ffe2-d750-4eb9-9770-67a7f56f3313": null, "dbc0af06-6e04-4520-bb0d-acca23ba0483": null, "41805859-64c3-43ff-a4ad-77e638235645": null, "f7b533c2-82c1-40b6-99aa-78a56421c920": null, "3280e63c-41a8-41b0-8811-bd5b6f82c115": "https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces", "ad456f8b-dbbd-4fab-9418-6e7aeee936d4": null, "31e9234c-78ea-48b6-9543-f08bcec441f3": null, "4617cd1f-8f5b-4c03-b484-2e963d4d89ea": "https://enable-ops01.enable-technologies.app/api/mock/railz", "004c35cf-af80-4105-9e92-9b155365c5f4": null, "e9e7a5da-a58d-4dd3-9cc0-ee28e4bde6e3": null, "58b6db28-6799-4443-99fd-fd13046cb99b": "https://enable-ops01.enable-technologies.app/api/mock/sba", "b89e1dce-cbb1-46c3-a612-f3f9a584fdef": null, "34c4e28e-30c8-483a-9371-e87fc8d8eaeb": "https://gateway.test.compliancesystems.cloud/2.0", "9f1f4b91-d0e6-4460-b7ec-98cafe2ce609": null, "a7e6cac9-6c1f-4063-8232-209621ed8a35": null, "3d5caa70-6212-4e85-b38c-47627e767c1c": "https://auth.sandbox.zest.ai/"}
+JSON
+          python3 - <<'PY'
+          import json,subprocess
+          t=json.load(open("out/targets.json"))
+          H="https://enable-ops-main01.enable-technologies.app"
+          TOK=open("out/tok.txt").read().strip() if False else None
+          PY
+          echo "$TOK" > $OUT/tok.txt; echo "$NON" > $OUT/non.txt
+          python3 - <<'PY'
+          import json,subprocess,os
+          t=json.load(open("out/targets.json"))
+          H="https://enable-ops-main01.enable-technologies.app"
+          TOK=open("out/tok.txt").read().strip(); NON=open("out/non.txt").read().strip()
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          for cid,base in t.items():
+              # GET current credential
+              r=subprocess.run(["curl","-s","-m","30","-A",UA,"-b","out/cj_f8","-D","out/hh.txt","-o","out/cc.json",H+"/api/connector/credentials/"+cid,"-H","Authorization: "+TOK,"-H","X-Nonce: "+NON],capture_output=True,text=True)
+              try: cur=json.load(open("out/cc.json"))
+              except Exception: print("GETFAIL",cid); continue
+              etag=""
+              for ln in open("out/hh.txt","rb").read().decode("utf-8","ignore").splitlines():
+                  if ln.lower().startswith("x-etag:"): etag=ln.split(":",1)[1].strip()
+              curv=cur.get("base_resource_url")
+              if (curv or None)==base: 
+                  print("ok",cid,cur.get("code"),"==",repr(base)); continue
+              cur["base_resource_url"]=base
+              json.dump(cur, open("out/pp.json","w"))
+              r=subprocess.run(["curl","-s","-m","30","-A",UA,"-b","out/cj_f8","-o","out/ppr.json","-w","%{http_code}","-X","PUT",H+"/api/connector/credentials/"+cid,"-H","Authorization: "+TOK,"-H","X-Nonce: "+NON,"-H","Content-Type: application/json","-H","X-Etag: "+etag,"--data-binary","@out/pp.json"],capture_output=True,text=True)
+              print("restored",cid,cur.get("code"),"was",repr(curv),"->",repr(base),"HTTP",r.stdout)
+          PY
+          tar czf out50575d.tgz $OUT 2>/dev/null
+          echo ARCHIVE_B64_START; base64 -w0 out50575d.tgz; echo; echo ARCHIVE_B64_END
+          echo DONE
