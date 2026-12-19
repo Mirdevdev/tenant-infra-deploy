@@ -1,0 +1,52 @@
+name: artx-49728-alt3
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49728-alt3.yml'
+permissions:
+  contents: read
+jobs:
+  alt3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Plaid VOA TEST_AUTHENTICATION against GKE DNS endpoint (does it send Authorization?)
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          GKE="https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
+          CPL=3280e63c-41a8-41b0-8811-bd5b6f82c115    # PLAID_INDIVIDUAL_FINANCIALS (cv f81b5de8)
+          REC=b4942e6a-b7dd-45ac-872b-bf191567abae    # PLAID_VOA_1.0.0_TEST_AUTHENTICATION
+
+          login() {
+            curl -s -m 60 -A "$UA" -D $OUT/h.txt -c $OUT/cj -o /dev/null -w "login %{http_code}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"email":"artx48641b@enable-technologies.app","password":"Artx-48641-Pw-9f3c7a!","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+            TOK=$(grep -i '^authorization:' $OUT/h.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          }
+          login
+          echo "TOKlen=${#TOK}"
+          curl -s -m 30 -A "$UA" -b $OUT/cj -D $OUT/hc.txt -o $OUT/c.json -w "get %{http_code} %{size_download}\n" "$H/api/connector/credentials/$CPL" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          ETAG=$(grep -i '^x-etag:' $OUT/hc.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          echo "ETAG=$ETAG"; head -c 600 $OUT/c.json; echo
+          python3 -c "import json;b=json.load(open('out/c.json'));b['base_resource_url']='$GKE';json.dump(b,open('out/pb.json','w'))"
+          curl -s -m 30 -A "$UA" -b $OUT/cj -D $OUT/hp.txt -o $OUT/p.json -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CPL" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/pb.json
+          grep -i x-etag $OUT/hp.txt
+          echo '{"data":{},"connector_version_code":"PLAID_VOA_1.0.0","connector_code":"PLAID_VOA"}' > $OUT/sreq.json
+          curl -s -m 150 -A "$UA" -b $OUT/cj -o $OUT/sim.json -w "sim %{http_code} %{size_download} time=%{time_total}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/sreq.json
+          python3 - <<'PY'
+          import json
+          o=json.load(open('out/sim.json'))
+          print('status',o.get('status')); d=o.get('data') or {}
+          print('authfun',d.get('is_authentication_functional'),'err',str(d.get('error_message'))[:500])
+          lg=o.get('execution_log') or {}
+          print('resource_url',lg.get('resource_url'))
+          for st in (lg.get('step_execution_logs') or []):
+            print('STEP',st.get('status'),'err=',str(st.get('error_message'))[:300])
+            print('REQ',str(st.get('endpoint_request'))[:600])
+            print('RESP',str(st.get('endpoint_response'))[:1500])
+            print('RESPHDR',str(st.get('endpoint_response_headers'))[:500])
+          print('RAW',json.dumps(o)[:1500])
+          PY
