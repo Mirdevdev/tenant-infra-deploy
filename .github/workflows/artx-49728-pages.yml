@@ -1,0 +1,50 @@
+name: artx-49728-pages
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49728-pages.yml'
+permissions:
+  contents: read
+jobs:
+  pg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: page all recipes and creds
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          mkdir -p out
+          curl -s -m 60 -A "$UA" -D out/h.txt -c out/cj -o out/b.txt -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"email":"artx48641b@enable-technologies.app","password":"Artx-48641-Pw-9f3c7a!","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' out/h.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' out/h.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          for pg in 1 2 3 4 5 6 7 8 9 10; do
+            curl -s -m 60 -A "$UA" -b out/cj -o out/rec_$pg.json -w "rec page $pg %{http_code} %{size_download}\n" "$H/api/connector/recipes?page=$pg" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          done
+          for pg in 1 2 3 4 5; do
+            curl -s -m 60 -A "$UA" -b out/cj -o out/cred_$pg.json -w "cred page $pg %{http_code} %{size_download}\n" "$H/api/connector/credentials?page=$pg" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          done
+          python3 - <<'PY'
+          import json,glob
+          allr=[]
+          for f in sorted(glob.glob('out/rec_*.json')):
+            try:
+              j=json.load(open(f)); it=j.get('items') or []
+              allr+=it
+              print(f,'count',j.get('count'),'total',j.get('total'),'pages',j.get('pages'),'got',len(it))
+            except Exception as e: print(f,'err',e)
+          print('TOTAL RECIPES',len(allr))
+          for it in allr:
+            print('REC',it.get('id'),it.get('code') or it.get('name'),'| cv',it.get('connector_version_id'),'| base',it.get('base_url'))
+          allc=[]
+          for f in sorted(glob.glob('out/cred_*.json')):
+            try:
+              j=json.load(open(f)); it=j.get('items') or []; allc+=it
+              print(f,'count',j.get('count'),'total',j.get('total'),'pages',j.get('pages'))
+            except Exception as e: print(f,'err',e)
+          print('TOTAL CREDS',len(allc))
+          for c in allc:
+            print('CRED',c.get('id'),c.get('code'),'| cv',c.get('connector_version_id'),'| base',c.get('base_resource_url'),'| proto',c.get('protocol'),c.get('provider_type'),c.get('grant_type'))
+          PY
