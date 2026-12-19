@@ -23,15 +23,16 @@ jobs:
             [ -n "$TOK" ] && break; sleep 25
           done
           curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/el1.json -w "el1 %{http_code} %{size_download}\n" "$H/api/connector/execution-logs?page=1&size=25" -H "Authorization: $TOK" -H "X-Nonce: $NON"
-          python3 -c "
-import json
-d=json.load(open('out/el1.json'))
-print('keys',list(d.keys()))
-print('count',d.get('count'), d.get('total'))
-it=d.get('items',[])
-print('n items',len(it))
-print(json.dumps(it[0])[:1500] if it else 'none')
-"
+          cat > pl.py <<'PYEOF'
+          import json
+          d=json.load(open('out/el1.json'))
+          print('keys',list(d.keys()))
+          print('count',d.get('count'), d.get('total'))
+          it=d.get('items',[])
+          print('n items',len(it))
+          print(json.dumps(it[0])[:1500] if it else 'none')
+          PYEOF
+          python3 pl.py
           # fetch detail of a few items
           python3 - <<'PY'
           import json
