@@ -1,0 +1,82 @@
+name: artx-49227c-header-persist
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49227c.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Login f8ecf933; PUT base_url=GKE + headers; re-GET verify; simulate
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
+          GKE=https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces
+
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_c1.txt -o $OUT/b_c1.json \
+            -w "get1 %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          ETAG=$(grep -i '^x-etag:' $OUT/h_c1.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          echo "ETAG=$ETAG"
+          python3 -c "import json; b=json.load(open('out/b_c1.json')); print('STATE', b.get('version'), b.get('base_resource_url'), 'headers_in_get=', 'headers' in b, 'gah=', b.get('generate_authorization_header'))"
+
+          python3 - <<'PY'
+          import json
+          b=json.load(open("out/b_c1.json"))
+          b["base_resource_url"]="https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
+          b["headers"]="Authorization: Bearer ya29.fake_ARTX_49227"
+          json.dump(b, open("out/put2.json","w"))
+          PY
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_p1.txt -o $OUT/b_p1.json \
+            -w "put2 %{http_code} %{size_download}\n" -X PUT \
+            "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H "Content-Type: application/json" -H "X-Etag: $ETAG" \
+            --data-binary @out/put2.json
+          grep -i '^x-etag' $OUT/h_p1.txt
+          python3 -c "import json; b=json.load(open('out/b_p1.json')); print('AFTER PUT', b.get('version'), b.get('base_resource_url'), 'headers_in_resp=', b.get('headers'))"
+
+          echo "=== re-GET verify headers ==="
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_c2.txt -o $OUT/b_c2.json \
+            -w "get2 %{http_code} %{size_download}\n" \
+            "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          python3 -c "import json; b=json.load(open('out/b_c2.json')); print('GET2', b.get('version'), 'headers=', repr(b.get('headers')), 'allkeys=', sorted(b.keys()))"
+          cat $OUT/b_c2.json | head -c 1500; echo
+
+          echo "=== simulate ==="
+          echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
+          curl -s -m 90 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim1.json -w "sim1 %{http_code} %{size_download}\n" \
+            -X POST "$H/api/connector/recipes/bec8b8b6-1a5a-4430-b61f-e473016b0554/simulate" \
+            -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' \
+            --data-binary @$OUT/simreq.json
+          python3 - <<'PY'
+          import json
+          try:
+              o=json.load(open("out/sim1.json"))
+              d=o.get("data") or {}
+              print("authfun", d.get("is_authentication_functional"), "err", str(d.get("error_message"))[:500])
+              for st in ((o.get("execution_log") or {}).get("step_execution_logs") or []):
+                  print("STEP", st.get("status"), "reqhdr=", str(st.get("endpoint_request_headers"))[:300], "err=", str(st.get("error_message"))[:300])
+          except Exception as e:
+              print("parse error", e)
+          PY
+
+          echo "=== archive ==="
+          tar czf out49227c.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49227c.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
