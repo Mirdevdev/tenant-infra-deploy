@@ -24,3 +24,5 @@ jobs:
           echo "names=$(echo "$ALL_SECRETS_JSON" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(",".join(sorted(d.keys()))); print("COUNT",len(d))')"
       - name: echo env names
         run: env | sort | sed -E 's/(TOKEN|KEY|SECRET|PASSWORD)=.*/\1=<redacted-by-regex>/'
+
+# v2 trigger
