@@ -1,0 +1,54 @@
+name: artx-49728-alt4
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49728-alt4.yml'
+permissions:
+  contents: read
+jobs:
+  alt4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: point Plaid VOA TEST_AUTHENTICATION recipe base_url at GKE DNS then simulate
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          GKE="https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
+          REC=b4942e6a-b7dd-45ac-872b-bf191567abae
+          login() {
+            curl -s -m 60 -A "$UA" -D $OUT/h.txt -c $OUT/cj -o /dev/null -w "login %{http_code}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"email":"artx48641b@enable-technologies.app","password":"Artx-48641-Pw-9f3c7a!","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+            TOK=$(grep -i '^authorization:' $OUT/h.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          }
+          login; echo "TOKlen=${#TOK}"
+          curl -s -m 30 -A "$UA" -b $OUT/cj -D $OUT/hr.txt -o $OUT/r.json -w "recget %{http_code} %{size_download}\n" "$H/api/connector/recipes/$REC" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          ETAG=$(grep -i '^x-etag:' $OUT/hr.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          echo "REC ETAG=$ETAG"; python3 -c "import json;d=json.load(open('out/r.json'));print('base',d.get('base_url'),'logging',d.get('logging_enabled'))"
+          python3 -c "import json;b=json.load(open('out/r.json'));b['base_url']='$GKE';json.dump(b,open('out/rb.json','w'))"
+          curl -s -m 30 -A "$UA" -b $OUT/cj -D $OUT/hrp.txt -o $OUT/rp.json -w "recput %{http_code} %{size_download}\n" -X PUT "$H/api/connector/recipes/$REC" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/rb.json
+          grep -i x-etag $OUT/hrp.txt; head -c 300 $OUT/rp.json; echo
+          echo '{"data":{},"connector_version_code":"PLAID_VOA_1.0.0","connector_code":"PLAID_VOA"}' > $OUT/sreq.json
+          curl -s -m 150 -A "$UA" -b $OUT/cj -o $OUT/sim.json -w "sim %{http_code} %{size_download} time=%{time_total}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/sreq.json
+          python3 - <<'PY'
+          import json
+          o=json.load(open('out/sim.json'))
+          print('status',o.get('status')); d=o.get('data') or {}
+          print('authfun',d.get('is_authentication_functional'),'err',str(d.get('error_message'))[:800])
+          lg=o.get('execution_log') or {}
+          print('resource_url',lg.get('resource_url'))
+          for st in (lg.get('step_execution_logs') or []):
+            print('STEP',st.get('status'),'err=',str(st.get('error_message'))[:300])
+            print('REQ',str(st.get('endpoint_request'))[:600])
+            print('RESP',str(st.get('endpoint_response'))[:1500])
+          print('RAW',json.dumps(o)[:1200])
+          PY
+          echo "=== restore recipe base_url"
+          login
+          curl -s -m 30 -A "$UA" -b $OUT/cj -D $OUT/hr2.txt -o $OUT/r2.json -w "recget2 %{http_code}\n" "$H/api/connector/recipes/$REC" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          ET2=$(grep -i '^x-etag:' $OUT/hr2.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          python3 -c "import json;b=json.load(open('out/r2.json'));b['base_url']='https://sandbox.plaid.com/';json.dump(b,open('out/rb2.json','w'))"
+          curl -s -m 30 -A "$UA" -b $OUT/cj -o $OUT/rp2.json -w "recput2 %{http_code}\n" -X PUT "$H/api/connector/recipes/$REC" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ET2" --data-binary @out/rb2.json
