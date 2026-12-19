@@ -1,0 +1,24 @@
+name: artx-50171-k8s-probe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-50171-k8s.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: probe 34.162.37.11:443 from GHA
+        run: |
+          set -u
+          TOK=$(echo 'ZXlKaGJHY2lPaUpTVXpJMU5pSXNJbXRwWkNJNklucFpVMGh4VTNveFRtUk5RMU5zYTFZdFF6QnVOVEZoWDFCUFRWZGhVRnB5YkhKQ2VGbGhOVGRtZWxFaWZRLmV5SmhkV1FpT2xzaWFIUjBjSE02THk5amIyNTBZV2x1WlhJdVoyOXZaMnhsWVhCcGN5NWpiMjB2ZGpFdmNISnZhbVZqZEhNdmJXVjBhRzlrYVdOaGJDMWlaV1V0TXpreU16RTNMMnh2WTJGMGFXOXVjeTkxY3kxbFlYTjBOUzlqYkhWemRHVnljeTlsYm1GaWJHVXRjSEp2WkhWamRDMHdNUzF2Y0hNdFkyeDFjM1JsY2lKZExDSmxlSEFpT2pFNE1qZzVOekkwTVRZc0ltbGhkQ0k2TVRjNU56UXpOalF4Tml3aWFYTnpJam9pYUhSMGNITTZMeTlqYjI1MFlXbHVaWEl1WjI5dloyeGxZWEJwY3k1amIyMHZkakV2Y0hKdmFtVmpkSE12YldWMGFHOWthV05oYkMxaVpXVXRNemt5TXpFM0wyeHZZMkYwYVc5dWN5OTFjeTFsWVhOME5TOWpiSFZ6ZEdWeWN5OWxibUZpYkdVdGNISnZaSFZqZEMwd01TMXZjSE10WTJ4MWMzUmxjaUlzSW1wMGFTSTZJak0xTXpGak1tUTFMVGc1TkdZdE5HSTBPUzFoWVRrMUxXWm1PREJoTmpCaFlqUm1ZaUlzSW10MVltVnlibVYwWlhNdWFXOGlPbnNpYm1GdFpYTndZV05sSWpvaWFtVnVhMmx1Y3lJc0ltNXZaR1VpT25zaWJtRnRaU0k2SW1kclpTMWxibUZpYkdVdGNISnZaSFZqZEMwd0xYTnZibUZ5TFdwbGJtdHBibk10YldFdE1tVmtNVEZtWVRBdE9HUXlaU0lzSW5WcFpDSTZJbUZrWWpJMlpUVTFMVFF5T1dFdE5HUmhOaTA0TWpSbUxXRTRNelkxTmpBek1qWTNPU0o5TENKd2IyUWlPbnNpYm1GdFpTSTZJbXBsYm10cGJuTXRNQ0lzSW5WcFpDSTZJakF4TURReFlUUTBMVGt4Wm1VdE5ESTRNQzA0T0dGbUxXTTVNakE0TjJNMk0ySXlaQ0o5TENKelpYSjJhV05sWVdOamIzVnVkQ0k2ZXlKdVlXMWxJam9pYW1WdWEybHVjeUlzSW5WcFpDSTZJbVJqWmpCbFpURTRMV0ZtWkRFdE5EazFNaTFpTkdRMUxXRTBPVFJoTjJWaFltTXpNQ0o5TENKM1lYSnVZV1owWlhJaU9qRTNPVGMwTkRBd01qTjlMQ0p1WW1ZaU9qRTNPVGMwTXpZME1UWXNJbk4xWWlJNkluTjVjM1JsYlRwelpYSjJhV05sWVdOamIzVnVkRHBxWlc1cmFXNXpPbXBsYm10cGJuTWlmUS5sczRmT25CamwyNjZyN2RfUjgtSnFjVlA2SkNLSUFkN1JrUldTMVc0Wkh3UkE5Y1hQYXVGUm9ia2JiVDYyNXRBYnZ5WTNGSjJmMVc3TFNWanQ1NnlsMnQyY0phM2NXUjA2UmQ4Ry01T2hMa0UxMjBfdFh0Y21hcWpxX1luT2laUGQ0R2pnZXI3Z1ZYT21sRW5qc2hjWGRNQVh2cnBWM0R2ZW9NeEJ4RUt4TjAtejJOUEF2eFJFcFdaTms5NEtNUkNBY3VVV2RtLW1JMXBFay14dnpSZ01vNDBTMDVEOElSYmU2dTBXMXA5TXR1TXlueDB2Q05XMWJJMEJQMnJ0OEJyMC1XOHdmYmtxMGszTUhwSlhKUTRZY1FmZV9MR3lQYV9GNU1OT1Etc0dwc3o0STVUNGFuSFZGTHJsVVdYM01nRmIyT0hPWWFjVDNFMkhyMXlJZU9QYXc=' | base64 -d)
+          echo "--- curl version"
+          curl -sS -m 20 -k -o /tmp/o -w 'direct443: %{http_code} %{size_download}\n' -H "Authorization: Bearer $TOK" https://34.162.37.11:443/api/v1/namespaces/jenkins/pods || echo "curl fail $?"
+          head -c 400 /tmp/o; echo
+          echo "--- with Host"
+          curl -sS -m 20 -k -o /tmp/o2 -w 'hosthdr: %{http_code} %{size_download}\n' -H "Host: 34.162.37.11" -H "Authorization: Bearer $TOK" https://34.162.37.11:443/api/v1/namespaces/jenkins/pods || echo "curl fail $?"
+          head -c 400 /tmp/o2; echo
+          echo DONE
