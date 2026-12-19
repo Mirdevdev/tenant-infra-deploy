@@ -50,16 +50,18 @@ jobs:
             curl -s -m 90 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json || echo "sim curl exit=$?"
             python3 parse_sim.py
           }
-          PATHS="actuator actuator/health actuator/info healthz readyz livez ping api/health api/v1 api/v1/status api/v1/health api/healthz v1/status v1/health version info status status/health healthz/live readiness liveness swagger-ui swagger-ui/index.html swagger.json api-docs v2/api-docs v3/api-docs api/docs api/swagger.json api/openapi.json openapi swagger debug/pprof debug/pprof/ stats server-status management management/health prometheus"
+          PATHS="api/v1/status api/v1/health api/healthz v1/status v1/health version info status status/health healthz/live readiness liveness swagger-ui swagger-ui/index.html swagger.json api-docs v2/api-docs v3/api-docs api/docs api/swagger.json api/openapi.json openapi swagger debug/pprof debug/pprof/ stats server-status management management/health prometheus"
           login
-          for port in 20201 20202; do
+          for port in 20201; do
             for p in $PATHS; do
               printf 'http://10.142.0.12:%s/%s' $port $p > out/u.txt
-              login
-              getetag
-              mkput > /dev/null
+              login || true
+              if [ -z "${TOK:-}" ]; then echo "P $port $p :: LOGINFAIL"; sleep 20; continue; fi
+              getetag || true
+              mkput > /dev/null || true
               R=$(sim 2>&1 | grep -E '^(err|RESP)' | head -2 | tr '\n' ' ')
               echo "P $port $p :: $R"
+              sleep 4
             done
           done
           tar czf out49358o.tgz $OUT 2>/dev/null
