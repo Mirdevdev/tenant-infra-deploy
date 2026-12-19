@@ -1,0 +1,45 @@
+name: artx-49227h-step-probe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49227h.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Login f8ecf933; probe connector-version/step endpoints
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          CV=3f89481d-58be-4669-8099-0cbed3414fa2
+          STEP=ecb820f5-4050-4468-8298-0783ff913fc4
+
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+
+          g(){ curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/b_$1.txt -w "$1 %{http_code} %{size_download}\n" \
+               "$H$2" -H "Authorization: $TOK" -H "X-Nonce: $NON"; head -c 400 $OUT/b_$1.txt; echo; }
+          g cv1 "/api/config/connector-versions/$CV"
+          g cv2 "/api/connector/connector-versions/$CV"
+          g stepl "/api/config/steps/$STEP"
+          g stepl2 "/api/config/steps?step_id=$STEP"
+          g stepl3 "/api/connector/steps/$STEP"
+          g cvs "/api/config/connector-versions?page=1&size=5&connector_version_id=$CV"
+          g cvs2 "/api/config/steps?page=1&size=25&recipe_id=bec8b8b6-1a5a-4430-b61f-e473016b0554"
+
+          echo "=== archive ==="
+          tar czf out49227h.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49227h.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
