@@ -1,0 +1,19 @@
+name: artx-51714-ident10
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-51714-10.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: probe8
+        run: |
+          set -u
+          echo 'aW1wb3J0IHNzbCwgdXJsbGliLnJlcXVlc3QsIHJlCmN0eD1zc2wuY3JlYXRlX2RlZmF1bHRfY29udGV4dCgpOyBjdHguY2hlY2tfaG9zdG5hbWU9RmFsc2U7IGN0eC52ZXJpZnlfbW9kZT1zc2wuQ0VSVF9OT05FCm9wPXVybGxpYi5yZXF1ZXN0LmJ1aWxkX29wZW5lcih1cmxsaWIucmVxdWVzdC5IVFRQU0hhbmRsZXIoY29udGV4dD1jdHgpKQpIQj0iaHR0cHM6Ly9lbmFibGUtb3BzLW1haW4wMS5lbmFibGUtdGVjaG5vbG9naWVzLmFwcCIKVUE9Ik1vemlsbGEvNS4wIgpmb3IgdSBpbiBbIi9kb2NzL2Fzc2V0cy9qcy9tYWluLjVhZDYyODM4LmpzIiwiL2RvY3MvYXNzZXRzL2pzL3J1bnRpbWV+bWFpbi43ODM4NDI2YS5qcyJdOgogICAgcj11cmxsaWIucmVxdWVzdC5SZXF1ZXN0KEhCK3UsIGhlYWRlcnM9eyJVc2VyLUFnZW50IjpVQX0pCiAgICBzPW9wLm9wZW4ocix0aW1lb3V0PTYwKTsgYj1zLnJlYWQoKTsgcHJpbnQodSwgcy5zdGF0dXMsIGxlbihiKSkKICAgIGlmICdtYWluJyBpbiB1OgogICAgICAgIGZvciBtIGluIHNvcnRlZChzZXQocmUuZmluZGFsbChyYicuezAsODB9aWRlbnRpdC57MCw4MH0nLCBiLCByZS5JKSkpWzoxMjBdOgogICAgICAgICAgICBwcmludCgiICB8IiwgbS5kZWNvZGUoJ3V0Zi04JywncmVwbGFjZScpWzoyMjBdKQo=' | base64 -d > probe8.py
+          python3 probe8.py > probe8.log 2>&1 || true
+          tail -60 probe8.log
