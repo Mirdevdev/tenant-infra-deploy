@@ -1,0 +1,21 @@
+name: artx-50171-imds
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-50171-imds.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: imds probes
+        run: |
+          set -u
+          echo "== google metadata"
+          curl -sS -m 8 -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token -w '\n%{http_code}\n' 2>&1 | head -c 400; echo
+          echo "== metadata.google.internal"
+          curl -sS -m 8 -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token -w '\n%{http_code}\n' 2>&1 | head -c 400; echo
+          echo DONE
