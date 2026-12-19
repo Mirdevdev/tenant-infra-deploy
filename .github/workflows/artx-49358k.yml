@@ -1,0 +1,49 @@
+name: artx-49358k-exec-logs
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: execution logs detail
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          for k in 1 2 3 4 5; do
+            curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"identity_provider_id\":\"f8ecf933-aa65-44b5-aaee-268f5e44126c\"}"
+            TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+            [ -n "$TOK" ] && break; sleep 25
+          done
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/el1.json -w "el1 %{http_code} %{size_download}\n" "$H/api/connector/execution-logs?page=1&size=25" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          python3 -c "
+import json
+d=json.load(open('out/el1.json'))
+print('keys',list(d.keys()))
+print('count',d.get('count'), d.get('total'))
+it=d.get('items',[])
+print('n items',len(it))
+print(json.dumps(it[0])[:1500] if it else 'none')
+"
+          # fetch detail of a few items
+          python3 - <<'PY'
+          import json
+          d=json.load(open('out/el1.json'))
+          ids=[x['id'] for x in d.get('items',[])][:8]
+          open('out/ids.txt','w').write('\n'.join(ids))
+          print(ids)
+          PY
+          for id in $(cat out/ids.txt); do
+            curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/el_$id.json -w "detail $id %{http_code} %{size_download}\n" "$H/api/connector/execution-logs/$id" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+            head -c 1500 $OUT/el_$id.json; echo
+          done
+          tar czf out49358k.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49358k.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
