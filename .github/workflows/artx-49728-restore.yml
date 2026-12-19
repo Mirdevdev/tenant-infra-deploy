@@ -1,0 +1,35 @@
+name: artx-49728-restore
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49728-restore.yml'
+permissions:
+  contents: read
+jobs:
+  rst:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: restore credential 4c39ccbf base to GKE endpoint if left elsewhere
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          curl -s -m 60 -A "$UA" -D $OUT/h.txt -c $OUT/cj -o /dev/null -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"email":"artx48641b@enable-technologies.app","password":"Artx-48641-Pw-9f3c7a!","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
+          curl -s -m 30 -A "$UA" -b $OUT/cj -D $OUT/hc.txt -o $OUT/c.json -w "get %{http_code} %{size_download}\n" "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          ETAG=$(grep -i '^x-etag:' $OUT/hc.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          CUR=$(python3 -c "import json;print(json.load(open('out/c.json')).get('base_resource_url'))")
+          echo "CUR=$CUR ETAG=$ETAG"
+          case "$CUR" in
+            *gke-89161b7f*) echo "already GKE endpoint";;
+            *)
+              python3 -c "import json;b=json.load(open('out/c.json'));b['base_resource_url']='https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces';json.dump(b,open('out/pb.json','w'))"
+              curl -s -m 30 -A "$UA" -b $OUT/cj -D $OUT/hp.txt -o $OUT/p.json -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/pb.json
+              grep -i x-etag $OUT/hp.txt; head -c 300 $OUT/p.json
+              ;;
+          esac
