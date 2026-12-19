@@ -41,20 +41,20 @@ jobs:
             echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
             curl -s -m 170 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json || echo "sim curl exit=$?"
             python3 - <<'PY'
-import json
-try: o=json.load(open('out/sim.json'))
-except Exception as e: print('simjson err',e); raise SystemExit
-print('status',o.get('status'))
-d=o.get('data') or {}
-print('authfun',d.get('is_authentication_functional'),'err',str(d.get('error_message'))[:800])
-lg=o.get('execution_log') or {}
-print('resource_url',lg.get('resource_url'))
-for st in (lg.get('step_execution_logs') or []):
-    print('STEP',st.get('status'),'err=',str(st.get('error_message'))[:500])
-    print('REQ',str(st.get('endpoint_request'))[:600])
-    print('RESP',str(st.get('endpoint_response'))[:6000])
-    print('HDRS',str(st.get('endpoint_response_headers'))[:600])
-PY
+          import json
+          try: o=json.load(open('out/sim.json'))
+          except Exception as e: print('simjson err',e); raise SystemExit
+          print('status',o.get('status'))
+          d=o.get('data') or {}
+          print('authfun',d.get('is_authentication_functional'),'err',str(d.get('error_message'))[:800])
+          lg=o.get('execution_log') or {}
+          print('resource_url',lg.get('resource_url'))
+          for st in (lg.get('step_execution_logs') or []):
+              print('STEP',st.get('status'),'err=',str(st.get('error_message'))[:500])
+              print('REQ',str(st.get('endpoint_request'))[:600])
+              print('RESP',str(st.get('endpoint_response'))[:6000])
+              print('HDRS',str(st.get('endpoint_response_headers'))[:600])
+          PY
           }
           login
           echo "TOKlen=${#TOK} NON=$NON"
