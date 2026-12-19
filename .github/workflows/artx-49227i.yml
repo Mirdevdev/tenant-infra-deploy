@@ -1,0 +1,45 @@
+name: artx-49227i-credtest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49227i.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Login f8ecf933; POST /api/connector/credentials/test
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+
+          echo '{"authentication_credential_code":"DELUXE_MERCHANT_SERVICES_AUTHENTICATION_CREDENTIALS","connector_version_id":"3f89481d-58be-4669-8099-0cbed3414fa2","connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0"}' > $OUT/t1.json
+          curl -s -m 90 -A "$UA" -b $OUT/cj_f8 -o $OUT/b_t1.json -w "credtest1 %{http_code} %{size_download}\n" \
+            -X POST "$H/api/connector/credentials/test" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H 'Content-Type: application/json' --data-binary @$OUT/t1.json
+          head -c 1500 $OUT/b_t1.json; echo
+
+          echo '{"authentication_credential_code":"4c39ccbf-33a6-4490-9c67-0a92e4caba45","connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0"}' > $OUT/t2.json
+          curl -s -m 90 -A "$UA" -b $OUT/cj_f8 -o $OUT/b_t2.json -w "credtest2 %{http_code} %{size_download}\n" \
+            -X POST "$H/api/connector/credentials/test" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H 'Content-Type: application/json' --data-binary @$OUT/t2.json
+          head -c 1500 $OUT/b_t2.json; echo
+
+          echo "=== archive ==="
+          tar czf out49227i.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49227i.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
