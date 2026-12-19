@@ -1,0 +1,68 @@
+name: artx-49228e-recipe-put
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49228e.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: recipe PUT with X-Etag + simulate; then credential repoint + simulate internal ports
+        run: |
+          set +e
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          H=https://enable-ops-main01.enable-technologies.app
+          EMAIL="artx48641b@enable-technologies.app"; PW='Artx-48641-Pw-9f3c7a!'
+          IDP=f8ecf933-aa65-44b5-aaee-268f5e44126c
+          login() {
+            curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code} %{size_download}\n" \
+              -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+              -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"'"$IDP"'"}'
+            TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          }
+          login
+          RID=bec8b8b6-1a5a-4430-b61f-e473016b0554
+
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hr.txt -o $OUT/recipe.json -w "recipe_get %{http_code} %{size_download}\n" \
+            "$H/api/connector/recipes/$RID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          ET=$(grep -i '^x-etag:' $OUT/hr.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          echo "RECIPE_ETAG=$ET"
+          python3 - <<'PY'
+          import json
+          d=json.load(open("out/recipe.json"))
+          d["base_url"]="http://10.48.3.7:5432/"
+          json.dump(d, open("out/recipe_put.json","w"))
+          PY
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hrp.txt -o $OUT/recipe_put_resp.json -w "recipe_put %{http_code} %{size_download}\n" \
+            -X PUT "$H/api/connector/recipes/$RID" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H "X-Etag: $ET" -H 'Content-Type: application/json' --data-binary @out/recipe_put.json
+          head -c 500 $OUT/recipe_put_resp.json; echo
+          grep -i 'etag' $OUT/hrp.txt | head -3
+
+          echo "=== simulate after recipe PUT ==="
+          echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
+          curl -s -m 120 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim1.json -w "sim1 %{http_code} %{size_download}\n" \
+            -X POST "$H/api/connector/recipes/$RID/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" \
+            -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json
+          python3 - <<'PY'
+          import json
+          try:
+              o=json.load(open("out/sim1.json"))
+              d=o.get("data") or {}
+              print("SIM status", o.get("status"), "authfun", d.get("is_authentication_functional"), "err", str(d.get("error_message"))[:400])
+              for st in ((o.get("execution_log") or {}).get("step_execution_logs") or []):
+                  print("STEP", st.get("status"), "resp=", str(st.get("endpoint_response"))[:300], "err=", str(st.get("error_message"))[:200])
+              print("resource_url", (o.get("execution_log") or {}).get("resource_url"))
+          except Exception as e: print("sim err", e, open("out/sim1.json").read()[:300])
+          PY
+
+          echo "=== archive ==="
+          tar czf out49228e.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49228e.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
