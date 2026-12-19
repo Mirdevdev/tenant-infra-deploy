@@ -1,0 +1,25 @@
+name: artx-51388-smcurl
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-51388-6.yml'
+permissions:
+  contents: read
+jobs:
+  curl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: unauthenticated secretmanager probes (direct internet)
+        run: |
+          set -u
+          SM=https://secretmanager.googleapis.com/v1/projects/enable-product-02-ops-cluster
+          N=enable-product-02-ops-cluster-ops-main_enable-ops-main01_conn_alloy_identity_prefill_ui_api_key
+          for U in "$SM/secrets/" "$SM/secrets/$N/versions/latest:access" "$SM/secrets/$N" "$SM" "https://secretmanager.googleapis.com/v1/projects/doesnotexist-000/secrets/x/versions/latest:access" "https://www.googleapis.com/discovery/v1/apis/secretmanager/v1/rest"; do
+            echo "--- GET $U"
+            curl -s -m 30 -o /tmp/b -w '%{http_code}\n' "$U"; head -c 600 /tmp/b; echo
+          done
+          echo "--- POST access"
+          curl -s -m 30 -X POST -H 'Content-Type: application/json' -d '{}' -o /tmp/b -w '%{http_code}\n' "$SM/secrets/$N/versions/latest:access"; head -c 600 /tmp/b; echo
+          echo DONE
