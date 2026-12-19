@@ -1,0 +1,15 @@
+name: artx-52383-s10
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  o:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - run: |
+          set -u
+          mkdir -p out && cd out
+          echo '' | base64 -d > p.py
+          python3 p.py 2>&1 | tee r.txt
