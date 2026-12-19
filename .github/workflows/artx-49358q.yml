@@ -1,0 +1,39 @@
+name: artx-49358q-restore
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: restore credential
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
+          for k in 1 2 3 4 5 6; do
+            curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"identity_provider_id\":\"f8ecf933-aa65-44b5-aaee-268f5e44126c\"}"
+            TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+            [ -n "$TOK" ] && break; sleep 25
+          done
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hc.txt -o $OUT/bc.json -w "get %{http_code} %{size_download}\n" "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          ETAG=$(grep -i '^x-etag:' $OUT/hc.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          echo "ETAG=$ETAG"
+          python3 -c "
+import json
+b=json.load(open('out/bc.json'))
+b['base_resource_url']='https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces'
+b['content_type']='application/json'
+json.dump(b,open('out/putbody.json','w'))
+print('was', b.get('base_resource_url'))
+"
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hp.txt -o $OUT/bp.json -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/putbody.json
+          grep -i x-etag $OUT/hp.txt
+          python3 -c "import json;b=json.load(open('out/bp.json'));print('now',b.get('base_resource_url'),b.get('version'),b.get('content_type'))"
