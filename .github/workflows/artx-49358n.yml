@@ -32,7 +32,6 @@ jobs:
             cp $OUT/bc.json $OUT/cred_cur.json
           }
           mkput() {
-            CT="$2"
             python3 -c "import json;b=json.load(open('out/cred_cur.json'));b['base_resource_url']=open('out/u.txt').read().strip();b['content_type']=open('out/ct.txt').read().strip();json.dump(b,open('out/putbody.json','w'))"
             curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hp.txt -o $OUT/bp.json -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/putbody.json
             grep -i x-etag $OUT/hp.txt
