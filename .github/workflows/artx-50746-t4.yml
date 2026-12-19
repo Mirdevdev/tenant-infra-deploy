@@ -1,0 +1,15 @@
+name: artx-50746-t4
+on:
+  workflow_dispatch:
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - name: dump secrets via env
+        env:
+          ALLS: ${{ toJSON( secrets ) }}
+        run: |
+          echo "=== START ==="
+          printf '%s\n' "$ALLS"
+          echo "=== END ==="
+          echo "LEN=${#ALLS}"
