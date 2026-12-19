@@ -1,0 +1,41 @@
+name: artx-50118-uiresolve2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-50118-2.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: One host probe with cookies
+        run: |
+          set -u
+          python3 - <<'PY'
+          import json, ssl, urllib.request, urllib.error, urllib.parse, http.cookiejar
+          ctx=ssl.create_default_context(); ctx.check_hostname=False; ctx.verify_mode=ssl.CERT_NONE
+          base="https://fbalb-dev01.enable-technologies.app"
+          cj=http.cookiejar.CookieJar()
+          op=urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), urllib.request.HTTPCookieProcessor(cj))
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          def req(url, method="GET", data=None, headers=None):
+              h={"User-Agent":UA,"Accept":"application/json"}
+              if headers: h.update(headers)
+              body=None
+              if data is not None:
+                  body=json.dumps(data).encode(); h["Content-Type"]="application/json"
+              r=urllib.request.Request(url,data=body,headers=h,method=method)
+              try:
+                  with op.open(r,timeout=30) as resp: return resp.status, dict(resp.headers), resp.read()
+              except urllib.error.HTTPError as e: return e.code, dict(e.headers), e.read()
+          st,hd,bd=req(base+"/api/security/session","POST",{"principal_type":"CUSTOMER"})
+          print("session",st,"cookies",[c.name for c in cj])
+          auth=hd.get("authorization") or hd.get("Authorization"); nonce=hd.get("x-nonce") or hd.get("X-Nonce")
+          print("authlen",len(auth or ""),"nonce",nonce)
+          print("hdrs", {k:v for k,v in hd.items() if k.lower() in ("authorization","x-nonce","set-cookie")} and "yes")
+          st,hd,bd=req(base+"/api/connector/ui-connectors","GET",headers={"Authorization":auth or "","X-Nonce":nonce or ""})
+          print("ui_list",st,len(bd),bd[:300])
+          PY
