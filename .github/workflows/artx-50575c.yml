@@ -92,9 +92,12 @@ jobs:
             curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/h_p.txt -o $OUT/b_p.json -w "  putbase %{http_code}\n" -X PUT \
               "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" \
               -H "X-Etag: $ETAG" --data-binary @out/putb.json
-            python3 - "$RCODE" "$CVCODE" <<'PY' > out/simreq.json
-          import json,sys
-          print(json.dumps({"data":{},"connector_version_code":sys.argv[2],"connector_code":sys.argv[1]}))
+            python3 - "$RCODE" <<'PY' > out/simreq.json
+          import json,sys,re
+          rc=sys.argv[1]
+          cvc=rc.rsplit("_TEST_AUTHENTICATION",1)[0] if rc.endswith("_TEST_AUTHENTICATION") else rc
+          cc=re.sub(r"_[0-9]+\.[0-9]+\.[0-9]+$","",cvc)
+          print(json.dumps({"data":{},"connector_version_code":cvc,"connector_code":cc}))
           PY
             curl -s -m 120 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim_$RID.json -w "  sim %{http_code}\n" -X POST \
               "$H/api/connector/recipes/$RID/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' \
