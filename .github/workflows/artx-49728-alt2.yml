@@ -1,0 +1,46 @@
+name: artx-49728-alt2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49728-alt2.yml'
+permissions:
+  contents: read
+jobs:
+  alt2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Plaid VOA / JDPower TEST_AUTHENTICATION against GKE DNS with Authorization attempt
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          GKE="https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces"
+          REC=b4942e6a-b7dd-45ac-872b-bf191567abae    # PLAID_VOA_1.0.0_TEST_AUTHENTICATION
+          CV=f81b5de8-43b8-4dea-bcbe-5cd36b39a915
+
+          login() {
+            curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"identity_provider_id\":\"f8ecf933-aa65-44b5-aaee-268f5e44126c\"}"
+            TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          }
+          login
+          echo "TOKlen=${#TOK} NON=$NON"
+
+          # dump page-2 credentials to find PLAID VOA credential
+          curl -s -m 60 -A "$UA" -b $OUT/cj_f8 -o $OUT/cred2.json -w "cred2 %{http_code} %{size_download}\n" "$H/api/connector/credentials?page=2" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          curl -s -m 60 -A "$UA" -b $OUT/cj_f8 -o $OUT/cred3.json -w "cred3 %{http_code} %{size_download}\n" "$H/api/connector/credentials?page=3" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          python3 - <<'PY'
+          import json
+          for f in ('out/cred2.json','out/cred3.json'):
+            j=json.load(open(f)); its=j.get('items') or []
+            print(f,'n',len(its))
+            for c in its:
+              print('C', c.get('id'), c.get('code'), '| cred', json.dumps(c.get('credential'))[:250], '| proto', c.get('protocol'), c.get('provider_type'), c.get('grant_type'), '| base', c.get('base_resource_url'), '| params', len(c.get('parameters') or []))
+          PY
+        # get the 26-52 credentials and find plaid VOA code
+        # then PUT plaid voa credential base and simulate
