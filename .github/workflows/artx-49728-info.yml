@@ -1,0 +1,31 @@
+name: artx-49728-info
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49728-info.yml'
+permissions:
+  contents: read
+jobs:
+  info:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: gather connector versions and recipes
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          mkdir -p out
+          curl -s -m 60 -A "$UA" -D out/h.txt -c out/cj -o out/b.txt -w "login %{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d '{"email":"artx48641b@enable-technologies.app","password":"Artx-48641-Pw-9f3c7a!","identity_provider_id":"f8ecf933-aa65-44b5-aaee-268f5e44126c"}'
+          TOK=$(grep -i '^authorization:' out/h.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+          NON=$(grep -i '^x-nonce:' out/h.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          echo "TOKlen=${#TOK}"
+          curl -s -m 60 -A "$UA" -b out/cj -o out/versions.json -w "versions %{http_code} %{size_download}\n" "$H/api/connector/connector-versions?page_size=500" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          curl -s -m 60 -A "$UA" -b out/cj -o out/recipes.json -w "recipes %{http_code} %{size_download}\n" "$H/api/connector/recipes?page_size=500" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          curl -s -m 60 -A "$UA" -b out/cj -o out/creds.json -w "creds %{http_code} %{size_download}\n" "$H/api/connector/credentials?page_size=500" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          head -c 300 out/versions.json; echo; head -c 300 out/recipes.json
+          echo "=== try other paths"
+          for p in "/api/connector/connector-versions" "/api/config/connector-versions" "/api/connector/recipes"; do
+            curl -s -m 30 -A "$UA" -b out/cj -o /dev/null -w "$p %{http_code} %{size_download}\n" "$H$p" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          done
