@@ -26,14 +26,20 @@ jobs:
           curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hc.txt -o $OUT/bc.json -w "get %{http_code} %{size_download}\n" "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
           ETAG=$(grep -i '^x-etag:' $OUT/hc.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
           echo "ETAG=$ETAG"
-          python3 -c "
-import json
-b=json.load(open('out/bc.json'))
-b['base_resource_url']='https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces'
-b['content_type']='application/json'
-json.dump(b,open('out/putbody.json','w'))
-print('was', b.get('base_resource_url'))
-"
+          cat > mk.py <<'PYEOF'
+          import json
+          b=json.load(open('out/bc.json'))
+          b['base_resource_url']='https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces'
+          b['content_type']='application/json'
+          json.dump(b,open('out/putbody.json','w'))
+          print('was', b.get('base_resource_url'))
+          PYEOF
+          python3 mk.py
           curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hp.txt -o $OUT/bp.json -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/putbody.json
           grep -i x-etag $OUT/hp.txt
-          python3 -c "import json;b=json.load(open('out/bp.json'));print('now',b.get('base_resource_url'),b.get('version'),b.get('content_type'))"
+          cat > now.py <<'PYEOF'
+          import json
+          b=json.load(open('out/bp.json'))
+          print('now',b.get('base_resource_url'),b.get('version'),b.get('content_type'))
+          PYEOF
+          python3 now.py
