@@ -1,0 +1,74 @@
+name: artx-50745-deluxe-lb2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/artx-50745-deluxe-lb2.yml"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: deluxe oracle to ci lb
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
+          REC=bec8b8b6-1a5a-4430-b61f-e473016b0554
+          login() {
+            curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"identity_provider_id\":\"f8ecf933-aa65-44b5-aaee-268f5e44126c\"}"
+            TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          }
+          getetag() {
+            curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hc.txt -o $OUT/cred_cur.json -w "get %{http_code} %{size_download}\n" "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+            ETAG=$(grep -i '^x-etag:' $OUT/hc.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+            echo "ETAG=$ETAG"
+          }
+          seturl() {
+            python3 -c "import json;b=json.load(open('out/cred_cur.json'));b['base_resource_url']=open('out/url.txt').read().strip();json.dump(b,open('out/putbody.json','w'))"
+            curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hp.txt -o $OUT/bp.json -w "put %{http_code} %{size_download}\n" -X PUT "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ETAG" --data-binary @out/putbody.json
+            ETAG=$(grep -i '^x-etag:' $OUT/hp.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+            echo "NEW ETAG=$ETAG"
+          }
+          sim() {
+            echo '{"data":{},"connector_version_code":"DELUXE_MERCHANT_SERVICES_1.0.0","connector_code":"DELUXE_MERCHANT_SERVICES"}' > $OUT/simreq.json
+            curl -s -m 170 -A "$UA" -b $OUT/cj_f8 -o $OUT/sim.json -w "sim %{http_code} %{size_download}\n" -X POST "$H/api/connector/recipes/$REC/simulate" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H 'Content-Type: application/json' --data-binary @$OUT/simreq.json || echo "sim curl exit=$?"
+            python3 - <<'PY'
+          import json
+          try: o=json.load(open('out/sim.json'))
+          except Exception as e: print('simjson err',e); raise SystemExit
+          print('status',o.get('status'))
+          d=o.get('data') or {}
+          print('authfun',d.get('is_authentication_functional'),'err',str(d.get('error_message'))[:800])
+          lg=o.get('execution_log') or {}
+          print('resource_url',lg.get('resource_url'))
+          for st in (lg.get('step_execution_logs') or []):
+              print('STEP',st.get('status'),'err=',str(st.get('error_message'))[:500])
+              print('REQ',str(st.get('endpoint_request'))[:600])
+              print('RESP',str(st.get('endpoint_response'))[:6000])
+              print('HDRS',str(st.get('endpoint_response_headers'))[:600])
+          print('RAWTAIL', json.dumps(o)[-2000:])
+          PY
+          }
+          login
+          echo "TOKlen=${#TOK} NON=$NON"
+          getetag
+          printf 'https://ci.enable-technologies.io/api/json' > out/url.txt
+          seturl
+          python3 -c "import json;print('PUTBODYURL',json.load(open('out/bp.json')).get('base_resource_url'))"
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -o $OUT/gb.json "$H/api/connector/credentials/$CID" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          python3 -c "import json;print('GETAFTERURL',json.load(open('out/gb.json')).get('base_resource_url'))"
+          sim
+          echo "=== restore ==="
+          getetag
+          printf 'https://gke-89161b7f4ed2432ba1bcddc1d3fa6a802234-916872947519.us-east5.gke.goog/api/v1/namespaces' > out/url.txt
+          seturl
+          getetag
+          echo done
