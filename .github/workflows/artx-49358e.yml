@@ -1,0 +1,47 @@
+name: artx-49358e-recipe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: recipe base_url test
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          EMAIL="artx48641b@enable-technologies.app"
+          PW='Artx-48641-Pw-9f3c7a!'
+          CID=4c39ccbf-33a6-4490-9c67-0a92e4caba45
+          REC=bec8b8b6-1a5a-4430-b61f-e473016b0554
+          login() {
+            curl -s -m 60 -A "$UA" -D $OUT/h_f8.txt -c $OUT/cj_f8 -o $OUT/b_f8.txt -w "login %{http_code} %{size_download}\n" -X POST "$H/api/security/session" -H 'Content-Type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"identity_provider_id\":\"f8ecf933-aa65-44b5-aaee-268f5e44126c\"}"
+            TOK=$(grep -i '^authorization:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_f8.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+          }
+          login
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hr.txt -o $OUT/recipe.json -w "getrecipe %{http_code} %{size_download}\n" "$H/api/connector/recipes/$REC" -H "Authorization: $TOK" -H "X-Nonce: $NON"
+          echo "--- recipe body ---"; head -c 3000 $OUT/recipe.json; echo; echo "--- recipe headers ---"; cat $OUT/hr.txt | tr -d '\r' | head -30
+
+          # try PUT recipe with base_url http://10.48.3.7:5432/
+          python3 - <<'PY'
+          import json
+          b=json.load(open('out/recipe.json'))
+          b['base_url']='http://10.48.3.7:5432/'
+          json.dump(b,open('out/recipeput.json','w'))
+          print('putkeys',sorted(b.keys()))
+          PY
+          ET=$(grep -i '^x-etag:' $OUT/hr.txt | tr -d '\r' | sed 's/^[Xx]-[Ee][Tt][Aa][Gg]: *//')
+          echo "RECIPE ETAG=$ET"
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hpr.txt -o $OUT/rpr.json -w "putrecipe %{http_code} %{size_download}\n" -X PUT "$H/api/connector/recipes/$REC" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" -H "X-Etag: $ET" --data-binary @out/recipeput.json
+          grep -i etag $OUT/hpr.txt; head -c 500 $OUT/rpr.json; echo
+          # also PATCH attempt (no body)
+          curl -s -m 30 -A "$UA" -b $OUT/cj_f8 -D $OUT/hpr2.txt -o $OUT/rpr2.json -w "putrecipe_noetag %{http_code} %{size_download}\n" -X PUT "$H/api/connector/recipes/$REC" -H "Authorization: $TOK" -H "X-Nonce: $NON" -H "Content-Type: application/json" --data-binary @out/recipeput.json
+          head -c 400 $OUT/rpr2.json; echo
+          tar czf out49358e.tgz $OUT 2>/dev/null
+          echo "ARCHIVE_B64_START"; base64 -w0 out49358e.tgz; echo; echo "ARCHIVE_B64_END"
+          echo DONE
