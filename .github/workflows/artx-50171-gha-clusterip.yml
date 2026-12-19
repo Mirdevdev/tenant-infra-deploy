@@ -1,0 +1,24 @@
+name: artx-50171-gha-clusterip
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/artx-50171-gha-clusterip.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: curl in-cluster ips from GHA
+        run: |
+          set -u
+          for u in http://34.118.232.218:8080/api/json http://34.118.230.180:50000/ http://34.118.224.1:443/version; do
+            echo "== $u"
+            curl -sS -m 15 -o /tmp/o -w '%{http_code} %{size_download}\n' "$u" 2>&1 || echo "fail $?"
+            head -c 200 /tmp/o 2>/dev/null; echo
+          done
+          echo "== LB"
+          curl -sS -m 15 -o /dev/null -w '%{http_code} %{size_download}\n' https://ci.enable-technologies.io/api/json || echo fail
+          echo DONE
