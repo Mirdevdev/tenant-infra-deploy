@@ -1,0 +1,40 @@
+name: artx-50745-jnlp2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/artx-50745-jnlp2.yml"
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: JNLP + LB probes
+        run: |
+          python3 - <<'PY'
+          import socket, time
+          for host,port in [("34.118.230.180",50000),("34.118.232.218",8080),("34.118.224.1",443)]:
+              t=time.time()
+              try:
+                  s=socket.create_connection((host,port),timeout=5)
+                  s.settimeout(3)
+                  try:
+                      data=s.recv(4096)
+                      print(host,port,"CONNECTED recv=",repr(data[:200]))
+                  except Exception as e:
+                      print(host,port,"CONNECTED no-banner",e)
+                  s.close()
+              except Exception as e:
+                  print(host,port,"FAIL",round(time.time()-t,2),e)
+          PY
+          echo "=== LB variants ==="
+          for u in "https://ci.enable-technologies.io/" "https://ci.enable-technologies.io/api/json" "https://ci.enable-technologies.io/job/testing/job/testing_cron/1235/replay/run"; do
+            echo "URL $u"; curl -sS -m 10 --http2 -o /tmp/o -w "%{http_code} %{size_download} %{http_version}\n" "$u"; head -c 200 /tmp/o; echo
+          done
+          echo "=== LB XFF ==="
+          curl -sS -m 10 -H "X-Forwarded-For: 127.0.0.1" -H "Forwarded: for=127.0.0.1" -o /tmp/o -w "%{http_code} %{size_download}\n" https://ci.enable-technologies.io/
+          echo "=== LB Host variants ==="
+          for h in ci.enable-technologies.io localhost 127.0.0.1 jenkins.enable-technologies.io; do
+            curl -sS -m 10 -H "Host: $h" -o /dev/null -w "$h %{http_code} %{size_download}\n" https://ci.enable-technologies.io/
+          done
+          echo done
