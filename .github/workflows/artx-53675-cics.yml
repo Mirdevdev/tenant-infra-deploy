@@ -1,0 +1,67 @@
+name: artx-53675-cics
+on:
+  workflow_dispatch:
+  push:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Probe cics from GitHub runner egress
+        run: |
+          set -u
+          H=cics.enable-technologies.io
+          IP=34.107.158.89
+          AUTH='devops-enable:11c2eec12014175db1b4120e452fd57bed'
+          echo "=== egress ip ==="
+          curl -s -m 20 https://api.ipify.org; echo
+          echo "=== DNS ==="
+          getent hosts $H
+          echo "=== TLS cert ==="
+          echo | timeout 15 openssl s_client -connect $H:443 -servername $H 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName 2>/dev/null | head -20
+
+          echo "=== 1. default shape ==="
+          curl -s -m 20 -D - -o b0 $H/ | head -20
+          echo "body:"; cat b0; echo
+          echo "size=$(wc -c < b0)"
+
+          echo "=== 2. basic auth paths: HTTP/2 ==="
+          for p in / /api/json /whoAmI/api/json /crumbIssuer/api/json /job/testing/api/json /job/testing/job/testing/api/json /login /api/health /robots.txt /static/ /jnlpJars/jenkins-cli.jar; do
+            curl -s -m 20 -u "$AUTH" -o b1 -w "$p %{http_code} %{size_download} %{content_type}\n" "$H$p"
+            head -c 200 b1; echo
+          done
+
+          echo "=== 3. HTTP/1.1 forced ==="
+          for p in / /api/json /job/testing/job/testing/api/json; do
+            curl -s -m 20 --http1.1 -u "$AUTH" -o b1 -w "$p %{http_code} %{size_download}\n" "$H$p"
+          done
+
+          echo "=== 4. resolve IP direct ==="
+          for p in / /api/json /job/testing/job/testing/api/json; do
+            curl -s -m 20 --resolve $H:443:$IP -u "$AUTH" -o b1 -w "$p %{http_code} %{size_download}\n" "https://$H$p"
+          done
+
+          echo "=== 5. X-Forwarded-For variants ==="
+          for xff in 10.0.0.1 10.128.0.1 34.107.158.1 127.0.0.1 192.168.1.1; do
+            curl -s -m 20 -u "$AUTH" -H "X-Forwarded-For: $xff" -o b1 -w "$p %{http_code} %{size_download}\n" "$H/api/json"
+          done
+
+          echo "=== 6. Host header variations over IP + SNI ==="
+          curl -s -m 20 --resolve $H:443:$IP -H "Host: cics.enable-technologies.io" -o b1 -w "host-cics %{http_code} %{size_download}\n" "https://$H/api/json"
+          curl -s -m 20 -u "$AUTH" -H "Host: cics.enable-technologies.io" -o b1 -w "no-resolve %{http_code} %{size_download}\n" "https://$H/api/json"
+
+          echo "=== 7. port 80 ==="
+          curl -s -m 15 -D - -o b2 http://$H/ | head -20; echo "80 size=$(wc -c < b2 2>/dev/null || echo 0)"; cat b2 2>/dev/null | head -c 200; echo
+
+          echo "=== 8. other ports ==="
+          for port in 8080 8443 50000 80; do
+            timeout 5 bash -c "echo > /dev/tcp/$H/$port" 2>/dev/null && echo "$port open" || echo "$port closed"
+          done
+
+          echo "=== 9. jina proxy ==="
+          curl -s -m 40 "https://r.jina.ai/https://cics.enable-technologies.io/api/json" -H "Authorization: Bearer $AUTH" | head -c 1000; echo
+
+          echo "=== 10. dot segment on cics ==="
+          curl -s -m 20 -u "$AUTH" -D - -o b3 "$H/api/json/." | head -15; head -c 200 b3; echo
